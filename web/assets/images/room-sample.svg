@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="leftWall" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#e8ddd0"/>
+      <stop offset="100%" style="stop-color:#dfd2c4"/>
+    </linearGradient>
+    <linearGradient id="rightWall" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#d8cbbc"/>
+      <stop offset="100%" style="stop-color:#cfc0b0"/>
+    </linearGradient>
+    <linearGradient id="floorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#c8b89d"/>
+      <stop offset="100%" style="stop-color:#b8a888"/>
+    </linearGradient>
+    <linearGradient id="ceilingGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#fafafa"/>
+      <stop offset="100%" style="stop-color:#f0f0f0"/>
+    </linearGradient>
+    <linearGradient id="windowLight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#c8e6ff"/>
+      <stop offset="100%" style="stop-color:#e8f4ff"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ceiling polygon -->
+  <polygon points="0,0 800,0 800,60 620,200 180,200 0,60" fill="url(#ceilingGrad)"/>
+  <line x1="0" y1="60" x2="180" y2="200" stroke="#d0d0d0" stroke-width="1"/>
+  <line x1="800" y1="60" x2="620" y2="200" stroke="#d0d0d0" stroke-width="1"/>
+
+  <!-- Left Wall -->
+  <polygon points="0,60 180,200 180,500 0,600" fill="url(#leftWall)"/>
+
+  <!-- Right Wall -->
+  <polygon points="800,60 620,200 620,500 800,600" fill="url(#rightWall)"/>
+
+  <!-- Back Wall -->
+  <polygon points="180,200 620,200 620,500 180,500" fill="#e8ddd0"/>
+
+  <!-- Floor -->
+  <polygon points="0,600 180,500 620,500 800,600" fill="url(#floorGrad)"/>
+
+  <!-- Baseboards -->
+  <polygon points="0,590 180,495 180,500 0,600" fill="#a89880"/>
+  <polygon points="800,590 620,495 620,500 800,600" fill="#a89880"/>
+  <polygon points="180,495 620,495 620,500 180,500" fill="#a89880"/>
+
+  <!-- Window on back wall -->
+  <rect x="420" y="235" width="160" height="120" rx="2" fill="url(#windowLight)" stroke="#c0c0c0" stroke-width="3"/>
+  <line x1="500" y1="235" x2="500" y2="355" stroke="#c0c0c0" stroke-width="2"/>
+  <line x1="420" y1="295" x2="580" y2="295" stroke="#c0c0c0" stroke-width="2"/>
+  <rect x="415" y="352" width="170" height="8" rx="1" fill="#d0c0a8"/>
+  <rect x="415" y="225" width="12" height="130" fill="#d4c8b8" opacity="0.6"/>
+  <rect x="573" y="225" width="12" height="130" fill="#d4c8b8" opacity="0.6"/>
+
+  <!-- Door on right wall (simplified as painting on right wall) -->
+  <polygon points="620,260 720,260 750,480 620,490" fill="#c8b898" stroke="#b8a080" stroke-width="2"/>
+  <polygon points="618,258 722,258 752,482 618,492" fill="none" stroke="#a09070" stroke-width="4"/>
+  <circle cx="695" cy="380" r="4" fill="#888"/>
+
+  <!-- Sofa -->
+  <rect x="280" y="370" width="200" height="80" rx="5" fill="#6b7d8e"/>
+  <rect x="280" y="400" width="200" height="50" rx="5" fill="#5a6d7e"/>
+  <rect x="290" y="405" width="55" height="35" rx="8" fill="#4a5d6e"/>
+  <rect x="352" y="405" width="55" height="35" rx="8" fill="#4a5d6e"/>
+  <rect x="414" y="405" width="55" height="35" rx="8" fill="#4a5d6e"/>
+  <rect x="290" y="445" width="6" height="15" fill="#333"/>
+  <rect x="464" y="445" width="6" height="15" fill="#333"/>
+
+  <!-- Coffee table -->
+  <rect x="340" y="455" width="120" height="8" rx="2" fill="#8b6f47"/>
+  <rect x="348" y="463" width="5" height="30" fill="#6b4f37"/>
+  <rect x="447" y="463" width="5" height="30" fill="#6b4f37"/>
+
+  <!-- TV cabinet on left wall -->
+  <polygon points="120,380 170,380 165,490 105,500" fill="#6b5b4a"/>
+  <polygon points="122,375 172,375 170,380 120,380" fill="#7b6b5a"/>
+
+  <!-- TV -->
+  <polygon points="130,320 168,320 165,375 125,375" fill="#1a1a2e"/>
+  <polygon points="133,323 165,323 163,370 127,370" fill="#2a2a4e"/>
+
+  <!-- Floor lamp in right corner -->
+  <line x1="650" y1="220" x2="620" y2="490" stroke="#555" stroke-width="3"/>
+  <ellipse cx="650" cy="218" rx="20" ry="12" fill="#ffe8c0" opacity="0.5"/>
+
+  <!-- Ceiling light -->
+  <ellipse cx="400" cy="60" rx="30" ry="8" fill="#ddd"/>
+  <rect x="397" y="60" width="6" height="20" fill="#999"/>
+  <ellipse cx="400" cy="65" rx="80" ry="25" fill="#fffde0" opacity="0.15"/>
+
+  <!-- Picture frame -->
+  <rect x="230" y="240" width="60" height="80" rx="1" fill="#d4c8b0" stroke="#b8a888" stroke-width="3"/>
+  <rect x="237" y="247" width="46" height="66" fill="#e8e0d0"/>
+  <rect x="237" y="247" width="46" height="30" fill="#87CEEB"/>
+  <rect x="237" y="277" width="46" height="36" fill="#90B860"/>
+
+  <!-- Plant -->
+  <ellipse cx="580" cy="440" rx="12" ry="8" fill="#8b4513"/>
+  <ellipse cx="580" cy="435" rx="10" ry="6" fill="#228B22"/>
+  <ellipse cx="580" cy="430" rx="8" ry="10" fill="#2E8B57"/>
+
+  <!-- Light switch -->
+  <rect x="618" y="320" width="8" height="12" rx="1" fill="white" stroke="#ccc" stroke-width="0.5"/>
+
+  <!-- Floor lines -->
+  <line x1="180" y1="510" x2="620" y2="510" stroke="#c0b090" stroke-width="0.5" opacity="0.5"/>
+  <line x1="170" y1="530" x2="630" y2="530" stroke="#c0b090" stroke-width="0.5" opacity="0.5"/>
+  <line x1="160" y1="550" x2="640" y2="550" stroke="#c0b090" stroke-width="0.5" opacity="0.5"/>
+  <line x1="150" y1="570" x2="650" y2="570" stroke="#c0b090" stroke-width="0.5" opacity="0.5"/>
+
+  <!-- Perspective guide lines (showing key measurement points) -->
+  <line x1="180" y1="200" x2="180" y2="500" stroke="#d0c0a8" stroke-width="1" stroke-dasharray="4,4" opacity="0.3"/>
+  <line x1="620" y1="200" x2="620" y2="500" stroke="#d0c0a8" stroke-width="1" stroke-dasharray="4,4" opacity="0.3"/>
+  <line x1="0" y1="330" x2="800" y2="330" stroke="#d0c0a8" stroke-width="1" stroke-dasharray="4,4" opacity="0.3"/>
+
+  <!-- Measurement annotation overlay -->
+  <rect x="20" y="570" width="380" height="25" rx="4" fill="rgba(0,0,0,0.5)"/>
+  <text x="30" y="587" font-family="sans-serif" font-size="11" fill="white">示例照片：客厅 · 正面视角 · 自然光 · 可见墙地连接线 · 含家具参照物</text>
+</svg>

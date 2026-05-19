@@ -1,0 +1,23 @@
+# Local document/source files that are not needed for the public website.
+/19501(1).pdf
+/policy_2026.txt
+/policy_text.txt
+/logo.jpg
+/extracted_images/
+/*.docx
+/~$*.docx
+
+# Duplicate model files in the workspace root.
+/家.glb
+/卫生间.glb
+/卫生间170.glb
+
+# Large model variants not published with the website.
+/web/assets/models/家.glb
+/web/assets/models/卫生间170.glb
+
+# OS/editor noise.
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
