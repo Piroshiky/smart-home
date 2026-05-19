@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI适老化改造方案生成系统</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages/home.css">
+  <link rel="stylesheet" href="css/pages/upload.css">
+  <link rel="stylesheet" href="css/pages/visualization.css">
+  <link rel="stylesheet" href="css/pages/chat.css">
+  <link rel="stylesheet" href="css/pages/plan.css">
+  <link rel="stylesheet" href="css/pages/budget.css">
+  <link rel="stylesheet" href="css/pages/policy.css">
+</head>
+<body>
+
+  <!-- ===== Navigation Bar ===== -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="#/home" class="navbar__logo">
+        <img src="assets/images/logo.jpg" alt="快搭" class="navbar__logo-icon">
+        <span>快搭</span>
+      </a>
+      <div class="navbar__links">
+        <a href="#/home" class="navbar__link active">首页</a>
+        <a href="#/upload" class="navbar__link">上传测量</a>
+        <a href="#/3d" class="navbar__link">3D可视化</a>
+        <a href="#/chat" class="navbar__link">AI对话</a>
+        <a href="#/plan" class="navbar__link">改造方案</a>
+        <a href="#/budget" class="navbar__link">预算报价</a>
+        <a href="#/policy" class="navbar__link">政策查询</a>
+      </div>
+      <a href="#/upload" class="navbar__cta">立即体验</a>
+      <button class="navbar__hamburger" aria-label="菜单">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mobile nav overlay -->
+  <div class="mobile-nav-overlay">
+    <a href="#/home">首页</a>
+    <a href="#/upload">上传测量</a>
+    <a href="#/3d">3D可视化</a>
+    <a href="#/chat">AI对话</a>
+    <a href="#/plan">改造方案</a>
+    <a href="#/budget">预算报价</a>
+    <a href="#/policy">政策查询</a>
+  </div>
+
+  <!-- Pipeline Progress Bar -->
+  <div id="pipeline-progress" class="pipeline-progress"></div>
+
+  <!-- ===== Main Content ===== -->
+  <main class="main-content">
+    <!-- Router will populate this -->
+  </main>
+
+  <!-- ===== Page Templates ===== -->
+
+  <!-- ====== 1. HOME PAGE ====== -->
+  <template id="page-home">
+    <div>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="hero__bg">
+          <div class="hero__circle hero__circle--1"></div>
+          <div class="hero__circle hero__circle--2"></div>
+          <div class="hero__circle hero__circle--3"></div>
+        </div>
+        <div class="container hero__content">
+          <div class="hero__text">
+
+            <h1 class="hero__title">AI空间测算<span class="hero__highlight"> + </span>适老化改造方案<br>让每一位老人住得更<strong class="hero__gradient">安心</strong></h1>
+            <p class="hero__desc">手机拍照即可完成全屋空间测量。AI驱动，一键生成个性化适老化改造方案。让科技守护每一位老人的居家安全。</p>
+            <div class="hero__actions">
+              <a href="#/upload" class="btn btn--primary btn--lg">开始测量</a>
+              <a href="#home-features" class="btn btn--secondary btn--lg hero-scroll-link">了解更多 ▾</a>
+            </div>
+          </div>
+          <div class="hero__visual">
+            <div class="hero__pipeline-visual">
+              <div class="hero__hero-card hero__hero-card--photo">
+                <div class="hero__card-header">
+                  <span class="hero__card-step">01 上传照片</span>
+                  <span class="hero__card-tag">实景采集</span>
+                </div>
+                <img src="assets/images/room_sample_view.jpg" alt="居家空间照片" class="hero__card-image">
+              </div>
+
+              <div class="hero__hero-card hero__hero-card--depth">
+                <div class="hero__card-header">
+                  <span class="hero__card-step">02 深度图</span>
+                  <span class="hero__card-tag">PriorDA</span>
+                </div>
+                <img src="assets/images/room_sample_depth_prior_style.png" alt="深度图" class="hero__card-image hero__card-image--depth">
+              </div>
+
+              <div class="hero__hero-card hero__hero-card--model">
+                <div class="hero__card-header">
+                  <span class="hero__card-step">03 3D重建</span>
+                  <span class="hero__card-tag">空间结构</span>
+                </div>
+                <div class="hero__wireframe-room">
+                  <div class="hero__wireframe-plane hero__wireframe-plane--floor"></div>
+                  <div class="hero__wireframe-plane hero__wireframe-plane--wall"></div>
+                  <div class="hero__wireframe-box hero__wireframe-box--sofa"></div>
+                  <div class="hero__wireframe-box hero__wireframe-box--table"></div>
+                  <div class="hero__wireframe-path"></div>
+                  <span class="hero__wireframe-label hero__wireframe-label--w">过道 0.92m</span>
+                  <span class="hero__wireframe-label hero__wireframe-label--h">门槛 24mm</span>
+                </div>
+              </div>
+
+              <div class="hero__floating-metrics">
+                <div class="hero__metric-card hero__metric-card--danger">
+                  <span class="hero__metric-title">关键问题</span>
+                  <strong>5 项待改造</strong>
+                  <small>过道、门槛、卫浴、扶手、照明</small>
+                </div>
+                <div class="hero__metric-card hero__metric-card--primary">
+                  <span class="hero__metric-title">智能方案</span>
+                  <strong>适老化改造方案</strong>
+                  <small>自动生成点位、设备与施工建议</small>
+                </div>
+                <div class="hero__metric-card hero__metric-card--warm">
+                  <span class="hero__metric-title">补贴后报价</span>
+                  <strong>¥18,450</strong>
+                  <small>含材料、人工、设计与补贴估算</small>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pain Points -->
+      <section class="section" id="home-features">
+        <div class="container">
+          <h2 class="section-title">居家适老化<span class="text-warm">痛点</span></h2>
+          <p class="section-subtitle">老龄化社会面临的居家安全挑战日益严峻</p>
+          <div class="grid-3 pain-grid">
+            <div class="pain-card reveal">
+              <div class="pain-card__stat">1/3</div>
+              <div class="pain-card__icon">⚠️</div>
+              <h3 class="pain-card__title">跌倒风险</h3>
+              <p class="pain-card__desc">65岁以上老人中，每年有1/3发生跌倒，其中超过50%发生在家中。</p>
+            </div>
+            <div class="pain-card reveal">
+              <div class="pain-card__stat">45%</div>
+              <div class="pain-card__icon">🚿</div>
+              <h3 class="pain-card__title">浴室隐患</h3>
+              <p class="pain-card__desc">家庭意外伤害中，约45%发生在卫生间，湿滑地面是主要风险因素。</p>
+            </div>
+            <div class="pain-card reveal">
+              <div class="pain-card__stat">80%</div>
+              <div class="pain-card__icon">🚪</div>
+              <h3 class="pain-card__title">空间障碍</h3>
+              <p class="pain-card__desc">80%以上的老旧住宅存在门槛过高、通道狭窄等通行障碍问题。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How It Works -->
+      <section class="section section--light">
+        <div class="container">
+          <h2 class="section-title">三步完成<span class="text-primary">适老化改造</span></h2>
+          <p class="section-subtitle">从拍照到方案生成，仅需三分钟</p>
+          <div class="steps">
+            <div class="step-card reveal">
+              <div class="step-card__num">1</div>
+              <div class="step-card__icon">📷</div>
+              <h3>拍照上传</h3>
+              <p>用手机拍摄房间照片，支持多角度多房间，AI自动识别空间结构</p>
+            </div>
+            <div class="step-card__connector"></div>
+            <div class="step-card reveal">
+              <div class="step-card__num">2</div>
+              <div class="step-card__icon">📐</div>
+              <h3>AI空间测算</h3>
+              <p>基于Prior Depth Anything算法，精确计算房间尺寸，生成3D空间模型</p>
+            </div>
+            <div class="step-card__connector"></div>
+            <div class="step-card reveal">
+              <div class="step-card__num">3</div>
+              <div class="step-card__icon">📋</div>
+              <h3>方案生成</h3>
+              <p>AI大模型结合适老化标准，自动生成个性化改造方案和预算报价</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features Grid -->
+      <section class="section">
+        <div class="container">
+          <h2 class="section-title">核心<span class="text-primary">功能</span></h2>
+          <p class="section-subtitle">六大核心能力，一站式解决适老化改造难题</p>
+          <div class="grid-3 features-grid">
+            <div class="feature-card reveal">
+              <div class="feature-card__icon feature-card__icon--blue">📷</div>
+              <h3>AI深度估计</h3>
+              <p>基于Prior Depth Anything算法，手机拍照即可实时生成高精度深度图，精确还原房间三维空间。</p>
+            </div>
+            <div class="feature-card reveal">
+              <div class="feature-card__icon feature-card__icon--warm">🧊</div>
+              <h3>3D空间重建</h3>
+              <p>自动生成可交互的3D房间模型，支持旋转、缩放、测量标注，直观查看空间结构。</p>
+            </div>
+            <div class="feature-card reveal">
+              <div class="feature-card__icon feature-card__icon--success">🤖</div>
+              <h3>智能方案推荐</h3>
+              <p>AI大模型结合适老化标准规范，根据用户需求自动生成个性化改造方案。</p>
+            </div>
+            <div class="feature-card reveal">
+              <div class="feature-card__icon feature-card__icon--danger">📊</div>
+              <h3>精准成本估算</h3>
+              <p>智能计算材料费、人工费、设计费等分项成本，提供透明详细的预算报价。</p>
+            </div>
+            <div class="feature-card reveal">
+              <div class="feature-card__icon feature-card__icon--blue">📋</div>
+              <h3>政策智能匹配</h3>
+              <p>内置全国适老化改造补贴政策库，自动匹配用户所在地区的最新补贴标准。</p>
+            </div>
+            <div class="feature-card reveal">
+              <div class="feature-card__icon feature-card__icon--warm">📄</div>
+              <h3>一键生成报告</h3>
+              <p>自动生成专业改造方案报告，包含平面图、材料清单、费用明细和施工计划。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scenarios -->
+      <section class="section section--light">
+        <div class="container">
+          <h2 class="section-title">应用<span class="text-primary">场景</span></h2>
+          <p class="section-subtitle">覆盖个人家庭、装修企业和政府社区三大场景</p>
+          <div class="scenario-tabs" id="scenario-tabs">
+            <button class="scenario-tab active" data-tab="toc">🏠 个人家庭 (To C)</button>
+            <button class="scenario-tab" data-tab="tob">🏗️ 装修企业 (To B)</button>
+            <button class="scenario-tab" data-tab="tog">🏛️ 政府社区 (To G)</button>
+          </div>
+          <div class="scenario-content" id="scenario-content">
+            <div class="scenario-panel active" id="panel-toc">
+              <div class="scenario-grid">
+                <div class="scenario-info">
+                  <h3>普通家庭适老化改造规划</h3>
+                  <p>子女无需聘请专业人员上门测量，通过手机拍照即可快速获取全屋空间数据。AI自动生成个性化改造方案，明确标注各项改造位置、材料规格和费用预算，让改造规划变得简单透明。</p>
+                  <ul class="scenario-list">
+                    <li>手机拍照，三分钟完成全屋测量</li>
+                    <li>个性化方案，匹配家庭实际需求</li>
+                    <li>透明报价，清楚了解每一笔费用</li>
+                    <li>政策对接，自动匹配补贴政策</li>
+                  </ul>
+                </div>
+                <div class="scenario-stats">
+                  <div class="scenario-stat"><span class="scenario-stat__num">98%+</span><span>测量精度</span></div>
+                  <div class="scenario-stat"><span class="scenario-stat__num">3min</span><span>完成测量</span></div>
+                  <div class="scenario-stat"><span class="scenario-stat__num">30%</span><span>节约成本</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="scenario-panel" id="panel-tob">
+              <div class="scenario-grid">
+                <div class="scenario-info">
+                  <h3>装修企业数字化升级</h3>
+                  <p>告别传统人工上门勘测的低效模式。企业可通过平台高效获取客户房屋的精准空间数据，快速生成专业改造方案和报价单，提升客户转化率，降低人工成本。</p>
+                  <ul class="scenario-list">
+                    <li>减少勘测时间80%，告别反复上门</li>
+                    <li>方案专业规范，减少设计偏差</li>
+                    <li>标准化报价，提升客户信任度</li>
+                    <li>项目管理数字化，施工过程可追溯</li>
+                  </ul>
+                </div>
+                <div class="scenario-stats">
+                  <div class="scenario-stat"><span class="scenario-stat__num">80%</span><span>减少勘测时间</span></div>
+                  <div class="scenario-stat"><span class="scenario-stat__num">45%</span><span>提升转化率</span></div>
+                  <div class="scenario-stat"><span class="scenario-stat__num">60%</span><span>降低人工成本</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="scenario-panel" id="panel-tog">
+              <div class="scenario-grid">
+                <div class="scenario-info">
+                  <h3>政府社区适老化改造管理</h3>
+                  <p>为街道、社区和民政部门提供数字化工具，统一管理辖区内适老化改造项目。支持批量评估、标准化方案制定、项目进度跟踪和数据统计分析。</p>
+                  <ul class="scenario-list">
+                    <li>统一数据采集，批量评估改造需求</li>
+                    <li>标准化方案，确保改造质量一致</li>
+                    <li>全过程数字化监管，改造进度实时可查</li>
+                    <li>数据统计分析，辅助科学决策</li>
+                  </ul>
+                </div>
+                <div class="scenario-stats">
+                  <div class="scenario-stat"><span class="scenario-stat__num">50+</span><span>覆盖城市</span></div>
+                  <div class="scenario-stat"><span class="scenario-stat__num">10000+</span><span>服务家庭</span></div>
+                  <div class="scenario-stat"><span class="scenario-stat__num">95%</span><span>规范执行率</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stats Counter -->
+      <section class="section stats-section">
+        <div class="container">
+          <div class="grid-4 stats-grid">
+            <div class="stat-card reveal">
+              <div class="stat-card__icon">🎯</div>
+              <div class="stat-card__value"><span class="stat-counter" data-target="98">0</span>%</div>
+              <div class="stat-card__label">空间测量精度</div>
+            </div>
+            <div class="stat-card reveal">
+              <div class="stat-card__icon">📍</div>
+              <div class="stat-card__value"><span class="stat-counter" data-target="50">0</span>+</div>
+              <div class="stat-card__label">服务覆盖城市</div>
+            </div>
+            <div class="stat-card reveal">
+              <div class="stat-card__icon">👥</div>
+              <div class="stat-card__value"><span class="stat-counter" data-target="10000">0</span>+</div>
+              <div class="stat-card__label">已服务家庭</div>
+            </div>
+            <div class="stat-card reveal">
+              <div class="stat-card__icon">💰</div>
+              <div class="stat-card__value"><span class="stat-counter" data-target="30">0</span>%</div>
+              <div class="stat-card__label">平均节约成本</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <div class="container">
+          <div class="footer__grid">
+            <div>
+              <div class="footer__brand-name">AI适老化改造方案生成系统</div>
+              <p class="footer__desc">AI空间测算 + 适老化改造方案，用科技守护每一位老人的居家安全。中国国际大学生创新大赛参赛项目。</p>
+            </div>
+            <div>
+              <div class="footer__heading">快速导航</div>
+              <a href="#/upload" class="footer__link">上传测量</a>
+              <a href="#/chat" class="footer__link">AI对话咨询</a>
+              <a href="#/plan" class="footer__link">改造方案</a>
+              <a href="#/budget" class="footer__link">预算报价</a>
+            </div>
+            <div>
+              <div class="footer__heading">关于我们</div>
+              <a href="#" class="footer__link">项目介绍</a>
+              <a href="#" class="footer__link">团队成员</a>
+              <a href="#/policy" class="footer__link">政策查询</a>
+            </div>
+          </div>
+          <div class="footer__bottom">
+            &copy; 2025 AI适老化改造方案生成系统. 中国国际大学生创新大赛.
+          </div>
+        </div>
+      </footer>
+    </div>
+  </template>
+
+  <!-- ====== 2. UPLOAD PAGE ====== -->
+  <template id="page-upload">
+    <div>
+      <div class="page-header">
+        <div class="container">
+          <h1 class="page-header__title">上传测量</h1>
+          <p class="page-header__subtitle">上传房间照片，AI自动进行空间测算</p>
+        </div>
+      </div>
+      <div class="container">
+        <!-- Stepper -->
+        <div class="stepper upload-stepper" id="upload-stepper">
+          <div class="stepper__step stepper__step--active" data-step="1">
+            <span class="stepper__dot">1</span> 上传照片
+          </div>
+          <div class="stepper__line"></div>
+          <div class="stepper__step" data-step="2">
+            <span class="stepper__dot">2</span> 阶段一：MDE相对深度预测
+          </div>
+          <div class="stepper__line"></div>
+          <div class="stepper__step" data-step="3">
+            <span class="stepper__dot">3</span> 阶段二：度量对齐精化
+          </div>
+          <div class="stepper__line"></div>
+          <div class="stepper__step" data-step="4">
+            <span class="stepper__dot">4</span> 查看结果
+          </div>
+        </div>
+
+        <!-- Upload Zone -->
+        <div class="upload-zone" id="upload-zone">
+          <div class="upload-zone__inner" id="upload-inner">
+            <div class="upload-zone__icon">☁️</div>
+            <h3>拖拽图片到此处或点击上传</h3>
+            <p>支持 JPG / PNG / HEIC 格式，单张不超过 20MB</p>
+            <input type="file" id="upload-input" accept="image/*" hidden>
+            <button class="btn btn--primary" onclick="document.getElementById('upload-input').click()">选择照片</button>
+            <a href="#" class="upload-sample-link" id="use-sample">使用示例照片</a>
+          </div>
+          <div class="upload-preview" id="upload-preview" style="display:none">
+            <img id="preview-img" src="" alt="预览">
+            <div class="upload-preview__info">
+              <span id="preview-name"></span>
+              <span id="preview-size"></span>
+            </div>
+            <button class="btn btn--ghost btn--sm" id="upload-reset">重新选择</button>
+          </div>
+        </div>
+
+        <!-- Room Dimensions Input (Metric Prior for Prior DA Stage 2) -->
+        <div class="dimension-input" id="dimension-input-section">
+          <h4>📐 房间尺寸（度量锚点）</h4>
+          <p class="dimension-input__desc">请输入一个已知尺寸，系统将据此将相对深度转换为绝对尺寸。<br>推荐用卷尺测量<strong>地板到天花板高度</strong>或<strong>一面墙的宽度</strong>。</p>
+          <div class="dimension-input__fields">
+            <div class="dimension-field">
+              <label>房间宽度</label>
+              <div class="dimension-field__input">
+                <input type="number" id="dim-width-input" class="input" value="4.2" min="1.0" max="20.0" step="0.1">
+                <span>m</span>
+              </div>
+            </div>
+            <div class="dimension-field">
+              <label>房间进深</label>
+              <div class="dimension-field__input">
+                <input type="number" id="dim-depth-input" class="input" value="5.4" min="1.0" max="20.0" step="0.1">
+                <span>m</span>
+              </div>
+            </div>
+            <div class="dimension-field">
+              <label>房间层高</label>
+              <div class="dimension-field__input">
+                <input type="number" id="dim-height-input" class="input" value="2.8" min="1.5" max="5.0" step="0.1">
+                <span>m</span>
+              </div>
+            </div>
+          </div>
+          <p class="dimension-input__hint">💡 至少输入一个准确尺寸作为"度量先验"，其他尺寸可由AI推算</p>
+        </div>
+
+        <!-- Photo Requirements -->
+        <div class="photo-tips">
+          <h4>📷 拍摄要求</h4>
+          <div class="photo-tips__grid">
+            <div class="photo-tip"><span class="photo-tip__icon">📐</span><span>正面拍摄，保持相机水平</span></div>
+            <div class="photo-tip"><span class="photo-tip__icon">💡</span><span>自然光线充足，避免逆光</span></div>
+            <div class="photo-tip"><span class="photo-tip__icon">🔲</span><span>拍到墙与地面连接线</span></div>
+            <div class="photo-tip"><span class="photo-tip__icon">🚪</span><span>包含门窗等参照物</span></div>
+            <div class="photo-tip"><span class="photo-tip__icon">🪑</span><span>保留家具便于比例推算</span></div>
+            <div class="photo-tip"><span class="photo-tip__icon">📏</span><span>单张覆盖一个完整房间</span></div>
+          </div>
+        </div>
+
+        <!-- Processing Simulation -->
+        <div class="processing-panel" id="processing-panel" style="display:none">
+          <div class="processing-steps">
+            <div class="processing-step" id="proc-1">
+              <span class="processing-step__icon">⏳</span>
+              <span>上传中...</span>
+            </div>
+            <div class="processing-step" id="proc-2">
+              <span class="processing-step__icon">○</span>
+              <span>MDE相对深度预测</span>
+            </div>
+            <div class="processing-step" id="proc-3">
+              <span class="processing-step__icon">○</span>
+              <span>k-NN度量对齐</span>
+            </div>
+            <div class="processing-step" id="proc-4">
+              <span class="processing-step__icon">○</span>
+              <span>生成结果</span>
+            </div>
+          </div>
+          <div class="processing-bar"><div class="processing-bar__fill" id="proc-bar"></div></div>
+          <div class="processing-detail" id="proc-detail"></div>
+        </div>
+
+        <!-- Results -->
+        <div class="results-panel" id="results-panel" style="display:none">
+          <!-- Comparison Slider -->
+          <div class="comparison-slider" id="comparison-slider">
+            <div class="comparison__side comparison__side--original">
+              <img id="comp-original" src="" alt="原始照片">
+              <span class="comparison__label">原始照片</span>
+            </div>
+            <div class="comparison__side comparison__side--depth" id="comp-depth-side">
+              <img id="comp-depth" src="" alt="深度估计" class="depth-filter">
+              <span class="comparison__label comparison__label--right">深度估计</span>
+            </div>
+            <div class="comparison__divider" id="comp-divider">
+              <div class="comparison__grip">⟷</div>
+            </div>
+          </div>
+          <div class="comparison-legend">
+            <span><span class="legend-dot" style="background:#EF4444"></span> 近</span>
+            <span><span class="legend-dot" style="background:#F59E0B"></span></span>
+            <span><span class="legend-dot" style="background:#10B981"></span></span>
+            <span><span class="legend-dot" style="background:#3B82F6"></span> 远</span>
+          </div>
+
+          <!-- Dimension Results -->
+          <div class="dimension-card" id="dimension-card">
+            <h3>房间测量结果</h3>
+            <div class="dimension-grid">
+              <div class="dimension-item"><span class="dimension-label">房间类型</span><span class="dimension-value" id="dim-room-type">客厅</span></div>
+              <div class="dimension-item"><span class="dimension-label">宽度</span><span class="dimension-value" id="dim-width">4.2 m</span></div>
+              <div class="dimension-item"><span class="dimension-label">进深</span><span class="dimension-value" id="dim-depth">5.4 m</span></div>
+              <div class="dimension-item"><span class="dimension-label">层高</span><span class="dimension-value" id="dim-height">2.8 m</span></div>
+              <div class="dimension-item"><span class="dimension-label">面积</span><span class="dimension-value" id="dim-area">22.68 m²</span></div>
+              <div class="dimension-item"><span class="dimension-label">置信度</span><span class="dimension-value text-success" id="dim-confidence">97%</span></div>
+            </div>
+            <div class="dimension-features">
+              <span class="badge badge--primary">门 x2</span>
+              <span class="badge badge--primary">窗户 x1</span>
+              <span class="badge badge--primary">家具 x3</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="upload-actions">
+            <a href="#/3d" class="btn btn--primary btn--lg">查看3D模型</a>
+            <a href="#/plan" class="btn btn--warm btn--lg">查看改造方案 →</a>
+            <a href="#/chat" class="btn btn--secondary btn--lg">AI改造咨询</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- ====== 3. 3D VISUALIZATION PAGE ====== -->
+  <template id="page-3d">
+    <div>
+      <div class="vis-container" id="vis-container">
+        <div class="vis-canvas-wrap" id="three-canvas">
+          <div class="vis-loader" id="three-loader">
+            <div class="spinner"></div>
+            <p>加载3D引擎中...</p>
+          </div>
+          <div class="vis-build-status" id="vis-build-status"></div>
+        </div>
+        <aside class="vis-sidebar">
+          <div class="vis-source-row">
+            <div class="vis-source-card">
+              <span>原图</span>
+              <img id="vis-source-photo" src="assets/images/room_sample.png" alt="原图">
+            </div>
+            <div class="vis-source-card">
+              <span>深度图</span>
+              <img id="vis-source-depth" src="assets/images/room_sample_depth_prior_style.png" alt="深度图">
+            </div>
+          </div>
+          <h3>房间信息</h3>
+          <div class="vis-info">
+            <div class="vis-info__row"><span>类型</span><span>客厅</span></div>
+            <div class="vis-info__row"><span>面积</span><span>22.68 m²</span></div>
+            <div class="vis-info__row"><span>宽×深×高</span><span>4.2 × 5.4 × 2.8 m</span></div>
+          </div>
+          <h4>房间切换</h4>
+          <div class="vis-toggles">
+            <button class="btn btn--primary btn--sm" data-room="卫生间">卫生间</button>
+          </div>
+          <h4>视角预设</h4>
+          <div class="vis-presets">
+            <button class="btn btn--ghost btn--sm" data-view="top">俯视图</button>
+            <button class="btn btn--ghost btn--sm" data-view="front">前视图</button>
+            <button class="btn btn--ghost btn--sm" data-view="corner">自由视角</button>
+          </div>
+        </aside>
+        <div class="vis-toolbar">
+          <button class="btn btn--ghost btn--sm" id="vis-zoomin">+ 放大</button>
+          <button class="btn btn--ghost btn--sm" id="vis-zoomout">- 缩小</button>
+          <button class="btn btn--ghost btn--sm" id="vis-reset">重置视角</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- ====== 4. AI CHAT PAGE ====== -->
+  <template id="page-chat">
+    <div>
+      <div class="chat-page">
+        <div class="chat-main">
+          <div class="chat-header">
+            <div class="chat-header__avatar">小安</div>
+            <div>
+              <h3>适老化改造助手</h3>
+              <p class="text-sm text-muted">AI智能咨询</p>
+            </div>
+          </div>
+          <div class="chat-messages" id="chat-messages">
+            <!-- Messages rendered by JS -->
+          </div>
+          <div class="chat-quick-replies" id="chat-quick"></div>
+          <div class="chat-input-area">
+            <textarea class="chat-input" id="chat-input" placeholder="输入您的问题..." rows="1"></textarea>
+            <button class="chat-send-btn" id="chat-send">➤</button>
+          </div>
+        </div>
+        <aside class="chat-context">
+          <h4>当前房间信息</h4>
+          <div class="chat-context__card">
+            <div class="chat-context__room-type">🛋️ 客厅</div>
+            <div class="chat-context__area">22.68 m²</div>
+            <div class="chat-context__dims">4.2m × 5.4m × 2.8m</div>
+            <div class="chat-context__confidence">AI识别置信度: 97%</div>
+          </div>
+          <p class="text-sm text-muted mt-4">AI助手将结合房间信息为你提供专业的适老化改造建议。</p>
+        </aside>
+      </div>
+    </div>
+  </template>
+
+  <!-- ====== 5. RENOVATION PLAN PAGE ====== -->
+  <template id="page-plan">
+    <div>
+      <div class="page-header">
+        <div class="container">
+          <h1 class="page-header__title">改造方案</h1>
+          <p class="page-header__subtitle">基于AI分析生成的个性化适老化改造方案</p>
+        </div>
+      </div>
+      <div class="container">
+        <!-- Plan Header -->
+        <div class="plan-header">
+          <div class="plan-header__info">
+            <h2>适老化改造方案</h2>
+            <p>方案编号: PL-2024-001 | 生成日期: 2024-06-15</p>
+          </div>
+          <div class="plan-header__score">
+            <svg width="80" height="80" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="35" fill="none" stroke="#E2E8F0" stroke-width="6"/>
+              <circle cx="40" cy="40" r="35" fill="none" stroke="#10B981" stroke-width="6"
+                stroke-dasharray="202.6 219.9" stroke-dashoffset="0" transform="rotate(-90 40 40)"/>
+              <text x="40" y="36" text-anchor="middle" font-size="18" font-weight="700" fill="#1E293B">92</text>
+              <text x="40" y="52" text-anchor="middle" font-size="10" fill="#64748B">综合评分</text>
+            </svg>
+          </div>
+          <div class="plan-header__actions">
+            <a href="#/budget" class="btn btn--warm btn--sm">查看报价 →</a>
+            <button class="btn btn--primary btn--sm">导出PDF</button>
+            <button class="btn btn--secondary btn--sm">分享方案</button>
+          </div>
+        </div>
+
+        <!-- Floor Plan -->
+        <div class="plan-floorplan" id="plan-floorplan">
+          <h3>改造平面图</h3>
+          <div class="floorplan-canvas">
+            <div class="floorplan-zone" style="left:5%;top:5%;width:35%;height:45%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-bathroom">
+              <span class="floorplan-zone__label floorplan-zone__label--high">卫生间 🔴</span>
+            </div>
+            <div class="floorplan-zone" style="right:8%;top:5%;width:28%;height:40%;background:rgba(249,115,22,0.15);border:2px solid #F97316;border-radius:8px" data-zone="zone-kitchen">
+              <span class="floorplan-zone__label floorplan-zone__label--medium">厨房 🟠</span>
+            </div>
+            <div class="floorplan-zone" style="left:5%;bottom:8%;width:65%;height:38%;background:rgba(59,130,246,0.1);border:2px solid #3B82F6;border-radius:8px" data-zone="zone-livingroom">
+              <span class="floorplan-zone__label floorplan-zone__label--low">客厅 🔵</span>
+            </div>
+            <div class="floorplan-zone" style="right:5%;bottom:25%;width:22%;height:30%;background:rgba(139,92,246,0.1);border:2px solid #8B5CF6;border-radius:8px" data-zone="zone-bedroom">
+              <span class="floorplan-zone__label floorplan-zone__label--low">卧室 🟣</span>
+            </div>
+          </div>
+          <div class="floorplan-legend">
+            <span><span class="legend-dot" style="background:#EF4444"></span> 重点改造</span>
+            <span><span class="legend-dot" style="background:#F97316"></span> 建议改造</span>
+            <span><span class="legend-dot" style="background:#3B82F6"></span> 可选改造</span>
+          </div>
+        </div>
+
+        <!-- Renovation Items Accordion -->
+        <div class="plan-items" id="plan-items">
+          <h3>改造项目明细</h3>
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Equipment Table -->
+        <div class="plan-equipment" id="plan-equipment">
+          <h3>设备材料清单</h3>
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Cost Chart Section -->
+        <div class="plan-cost-section">
+          <div class="plan-cost-chart">
+            <h3>费用构成分析</h3>
+            <div class="donut-container" id="cost-donut"></div>
+          </div>
+          <div class="plan-cost-summary" id="cost-summary">
+            <div class="cost-summary__total">预估总费用</div>
+            <div class="cost-summary__amount" id="plan-total">¥30,450</div>
+            <div class="cost-summary__note">杭州市补贴后预估: <strong id="plan-final">¥18,450</strong></div>
+          </div>
+        </div>
+
+        <!-- Before/After -->
+        <div class="plan-comparison">
+          <h3>改造前后对比</h3>
+          <div class="plan-comparison__images">
+            <div class="plan-comparison__image">
+              <div class="plan-comp-placeholder plan-comp-placeholder--before">改造前</div>
+              <span>改造前</span>
+            </div>
+            <div class="plan-comparison__arrow">→</div>
+            <div class="plan-comparison__image">
+              <div class="plan-comp-placeholder plan-comp-placeholder--after">改造后</div>
+              <span>改造后</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timeline -->
+        <div class="plan-timeline">
+          <h3>施工时间线</h3>
+          <div class="timeline" id="plan-timeline">
+            <div class="timeline-step"><div class="timeline-step__dot">1</div><div class="timeline-step__name">方案确认</div><div class="timeline-step__days">1天</div></div>
+            <div class="timeline-step"><div class="timeline-step__dot">2</div><div class="timeline-step__name">材料采购</div><div class="timeline-step__days">3天</div></div>
+            <div class="timeline-step"><div class="timeline-step__dot">3</div><div class="timeline-step__name">施工准备</div><div class="timeline-step__days">1天</div></div>
+            <div class="timeline-step"><div class="timeline-step__dot">4</div><div class="timeline-step__name">改造施工</div><div class="timeline-step__days">7天</div></div>
+            <div class="timeline-step"><div class="timeline-step__dot">5</div><div class="timeline-step__name">验收交付</div><div class="timeline-step__days">1天</div></div>
+          </div>
+          <p class="text-center text-muted mt-4">预计总工期: <strong>13个工作日</strong></p>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- ====== 6. BUDGET PAGE ====== -->
+  <template id="page-budget">
+    <div>
+      <div class="page-header">
+        <div class="container">
+          <h1 class="page-header__title">预算报价</h1>
+          <p class="page-header__subtitle">详细的改造费用明细和报价方案对比</p>
+        </div>
+      </div>
+      <div class="container">
+        <!-- Quote overview cards -->
+        <div class="quote-overview" id="quote-overview">
+          <div class="quote-card quote-card--total">
+            <div class="quote-card__label">项目总报价</div>
+            <div class="quote-card__value" id="quote-total">¥30,450</div>
+            <div class="quote-card__note">报价编号: QT-2024-001</div>
+          </div>
+          <div class="quote-card quote-card--subsidy">
+            <div class="quote-card__label">政府补贴金额</div>
+            <div class="quote-card__value text-success" id="quote-subsidy">-¥12,000</div>
+            <div class="quote-card__note">杭州市适老化改造补贴</div>
+          </div>
+          <div class="quote-card quote-card--selfpay">
+            <div class="quote-card__label">自付金额</div>
+            <div class="quote-card__value text-primary" id="quote-selfpay">¥18,450</div>
+            <div class="quote-card__note"><span class="badge badge--warning">待确认</span> 有效期至 2024-07-15</div>
+          </div>
+        </div>
+        <div class="quote-actions">
+          <button class="btn btn--primary" onclick="showToast('报价单已导出', 'success')">导出报价单</button>
+          <button class="btn btn--warm" onclick="showToast('方案已确认！', 'success')">确认方案</button>
+        </div>
+
+        <!-- Plan tier tabs -->
+        <div class="budget-tabs" id="budget-tabs">
+          <button class="budget-tab" data-tier="economy">经济型</button>
+          <button class="budget-tab active" data-tier="standard">标准型 <span class="badge badge--warning">推荐</span></button>
+          <button class="budget-tab" data-tier="luxury">豪华型</button>
+        </div>
+        <div id="budget-tier-desc" class="budget-tier-desc">推荐方案，性价比最优，覆盖全面。适合大多数家庭。</div>
+
+        <!-- Itemized quotation table -->
+        <div class="budget-table" id="budget-table">
+          <h3>分项报价明细</h3>
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Cost analysis + market comparison -->
+        <div class="budget-analysis">
+          <div class="budget-donut" id="budget-donut">
+            <h3>费用构成分析</h3>
+            <div class="donut-container" id="budget-donut-chart"></div>
+          </div>
+          <div class="budget-bar-chart" id="budget-bar-chart">
+            <h3>市场对比</h3>
+            <div class="bar-chart-container">
+              <div class="bar-item">
+                <div class="bar-label">市场均价</div>
+                <div class="bar-track"><div class="bar-fill bar-fill--market" style="width:100%"><span>¥39,000</span></div></div>
+              </div>
+              <div class="bar-item">
+                <div class="bar-label">本方案报价</div>
+                <div class="bar-track"><div class="bar-fill bar-fill--ours" style="width:78%"><span>¥30,450</span></div></div>
+              </div>
+            </div>
+            <p class="budget-savings">本方案报价较市场均价节省约 <strong class="text-success">22%</strong></p>
+          </div>
+        </div>
+
+        <!-- Budget vs Quote comparison -->
+        <div class="budget-comparison" id="budget-comparison">
+          <h3>预算 vs 报价 对比</h3>
+          <div class="table-container">
+            <table class="table">
+              <thead><tr><th>改造区域</th><th>用户预算</th><th>AI推荐报价</th><th>差异</th></tr></thead>
+              <tbody id="budget-comp-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Payment schedule -->
+        <div class="payment-schedule" id="payment-schedule">
+          <h3>付款计划</h3>
+          <div class="payment-progress">
+            <div class="payment-phase payment-phase--done">
+              <div class="payment-phase__dot">✓</div>
+              <div class="payment-phase__info">
+                <strong>签约</strong> <span class="text-muted">30%</span>
+                <span class="payment-phase__amount" id="pay-1">¥9,135</span>
+              </div>
+            </div>
+            <div class="payment-phase__line payment-phase__line--done"></div>
+            <div class="payment-phase">
+              <div class="payment-phase__dot">2</div>
+              <div class="payment-phase__info">
+                <strong>材料进场</strong> <span class="text-muted">40%</span>
+                <span class="payment-phase__amount" id="pay-2">¥12,180</span>
+              </div>
+            </div>
+            <div class="payment-phase__line"></div>
+            <div class="payment-phase">
+              <div class="payment-phase__dot">3</div>
+              <div class="payment-phase__info">
+                <strong>验收合格</strong> <span class="text-muted">30%</span>
+                <span class="payment-phase__amount" id="pay-3">¥9,135</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- ====== 7. POLICY PAGE ====== -->
+  <template id="page-policy">
+    <div>
+      <div class="page-header">
+        <div class="container">
+          <h1 class="page-header__title">政策查询</h1>
+          <p class="page-header__subtitle">了解各地适老化改造补贴政策，享受改造优惠</p>
+        </div>
+      </div>
+      <div class="container">
+        <!-- Region Selector -->
+        <div class="policy-region">
+          <div class="policy-region__selects">
+            <select class="select" id="policy-province" style="max-width:200px"></select>
+            <select class="select" id="policy-city" style="max-width:200px"></select>
+          </div>
+          <div class="policy-filter-tabs" id="policy-filter-tabs">
+            <button class="tab active" data-filter="all">全部</button>
+            <button class="tab" data-filter="subsidy">补贴政策</button>
+            <button class="tab" data-filter="regulation">政策法规</button>
+            <button class="tab" data-filter="guide">申请指南</button>
+          </div>
+        </div>
+
+        <!-- Policy Cards -->
+        <div class="policy-grid" id="policy-grid"></div>
+
+        <!-- Subsidy Calculator -->
+        <div class="policy-calculator">
+          <h3>补贴计算器</h3>
+          <p class="text-muted mb-4">输入基本信息，预估可获得的补贴金额</p>
+          <div class="calculator-form">
+            <div class="calc-field">
+              <label>老人年龄段</label>
+              <select class="select" id="calc-age">
+                <option value="60-69岁">60-69岁</option>
+                <option value="70-79岁">70-79岁</option>
+                <option value="80岁以上">80岁以上</option>
+              </select>
+            </div>
+            <div class="calc-field">
+              <label>房屋类型</label>
+              <select class="select" id="calc-house">
+                <option value="商品房">商品房</option>
+                <option value="经济适用房">经济适用房</option>
+                <option value="公房">公房</option>
+              </select>
+            </div>
+            <div class="calc-field">
+              <label>改造范围</label>
+              <select class="select" id="calc-scope">
+                <option value="局部改造">局部改造</option>
+                <option value="整体改造">整体改造</option>
+              </select>
+            </div>
+          </div>
+          <div class="calc-result" id="calc-result">
+            <span class="calc-result__label">预计补贴金额</span>
+            <span class="calc-result__amount" id="calc-amount">¥12,000 - ¥18,000</span>
+            <span class="calc-result__note">* 实际金额以当地民政部门审批为准</span>
+          </div>
+        </div>
+
+        <!-- Application Process -->
+        <div class="policy-process">
+          <h3>申请流程</h3>
+          <div class="process-timeline" id="process-timeline"></div>
+        </div>
+
+        <!-- FAQ -->
+        <div class="policy-faq">
+          <h3>常见问题</h3>
+          <div id="faq-list"></div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- ===== Scripts (load order matters) ===== -->
+  <script src="js/utils.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/pipeline.js"></script>
+  <script src="js/three-manager.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- Preload Three.js + OrbitControls globally via import map -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    window.THREE = THREE;
+    window.OrbitControls = OrbitControls;
+    window.GLTFLoader = GLTFLoader;
+    console.log('Three.js r' + THREE.REVISION + ' + OrbitControls + GLTFLoader ready');
+  </script>
+</body>
+</html>
