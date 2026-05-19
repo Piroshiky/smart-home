@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <defs>
+    <!-- Ceiling depth gradient: far(blue) top → medium(green) at wall junction -->
+    <linearGradient id="ceilingD" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" style="stop-color:#3B82F6"/>
+      <stop offset="40%" style="stop-color:#2563EB"/>
+      <stop offset="100%" style="stop-color:#1D4ED8"/>
+    </linearGradient>
+
+    <!-- Floor depth: near(red) bottom → far(blue) at back wall -->
+    <linearGradient id="floorD" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" style="stop-color:#DC2626"/>
+      <stop offset="25%" style="stop-color:#EF4444"/>
+      <stop offset="50%" style="stop-color:#F59E0B"/>
+      <stop offset="75%" style="stop-color:#10B981"/>
+      <stop offset="100%" style="stop-color:#3B82F6"/>
+    </linearGradient>
+
+    <!-- Left wall: near(left edge) → far(right at back wall) -->
+    <linearGradient id="leftWallD" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" style="stop-color:#F59E0B"/>
+      <stop offset="50%" style="stop-color:#10B981"/>
+      <stop offset="100%" style="stop-color:#3B82F6"/>
+    </linearGradient>
+
+    <!-- Right wall: near(right edge) → far(left at back wall) -->
+    <linearGradient id="rightWallD" x1="100%" y1="50%" x2="0%" y2="50%">
+      <stop offset="0%" style="stop-color:#F59E0B"/>
+      <stop offset="50%" style="stop-color:#10B981"/>
+      <stop offset="100%" style="stop-color:#3B82F6"/>
+    </linearGradient>
+
+    <!-- Back wall uniform depth (~5.4m blue) -->
+    <linearGradient id="backWallD" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#2563EB"/>
+      <stop offset="100%" style="stop-color:#3B82F6"/>
+    </linearGradient>
+
+    <!-- Window: back wall depth but slightly lighter -->
+    <linearGradient id="windowD" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#60A5FA"/>
+      <stop offset="100%" style="stop-color:#93C5FD"/>
+    </linearGradient>
+
+    <!-- Depth color legend -->
+    <linearGradient id="depthBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#DC2626"/>
+      <stop offset="16%" style="stop-color:#EF4444"/>
+      <stop offset="33%" style="stop-color:#F59E0B"/>
+      <stop offset="50%" style="stop-color:#FBBF24"/>
+      <stop offset="66%" style="stop-color:#10B981"/>
+      <stop offset="83%" style="stop-color:#3B82F6"/>
+      <stop offset="100%" style="stop-color:#1D4ED8"/>
+    </linearGradient>
+
+    <!-- k-NN grid pattern -->
+    <pattern id="knn" x="0" y="0" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="0.6" fill="white" opacity="0.07"/>
+      <circle cx="0" cy="0" r="0.6" fill="white" opacity="0.07"/>
+      <circle cx="16" cy="0" r="0.6" fill="white" opacity="0.07"/>
+      <circle cx="0" cy="16" r="0.6" fill="white" opacity="0.07"/>
+      <circle cx="16" cy="16" r="0.6" fill="white" opacity="0.07"/>
+    </pattern>
+  </defs>
+
+  <!-- ===== Base ===== -->
+  <rect width="800" height="600" fill="#0f172a"/>
+
+  <!-- ===== Ceiling (top ~27%) = far/blue ===== -->
+  <polygon points="0,0 800,0 800,60 620,162 180,162 0,60" fill="url(#ceilingD)"/>
+
+  <!-- ===== Left Wall ===== -->
+  <polygon points="0,60 180,162 180,438 0,600" fill="url(#leftWallD)"/>
+
+  <!-- ===== Right Wall (with dark area for door) ===== -->
+  <polygon points="800,60 620,162 620,438 800,600" fill="url(#rightWallD)"/>
+
+  <!-- ===== Back Wall (middle 27%-73%, uniform far depth) ===== -->
+  <polygon points="180,162 620,162 620,438 180,438" fill="url(#backWallD)"/>
+
+  <!-- ===== Floor (bottom ~47%) = near→far gradient ===== -->
+  <polygon points="0,600 180,438 620,438 800,600" fill="url(#floorD)"/>
+
+  <!-- ===== LARGE WINDOW on back wall ===== -->
+  <!-- Photo shows window from col 7%-79%, row 27%-90% of photo -->
+  <!-- In our coordinate mapping: x=220 to x=580, y=180 to y=420 -->
+  <rect x="230" y="180" width="340" height="240" rx="3" fill="url(#windowD)" opacity="0.7" stroke="#60A5FA" stroke-width="2"/>
+  <!-- Window cross bars -->
+  <line x1="400" y1="180" x2="400" y2="420" stroke="#93C5FD" stroke-width="2" opacity="0.5"/>
+  <line x1="230" y1="300" x2="570" y2="300" stroke="#93C5FD" stroke-width="2" opacity="0.5"/>
+  <!-- Window sill -->
+  <rect x="224" y="418" width="352" height="6" rx="2" fill="#FBBF24" opacity="0.6"/>
+
+  <!-- ===== RIGHT-SIDE DOOR/OPENING ===== -->
+  <!-- Photo: dark area col 75%-100%, appears to be door -->
+  <!-- In coordinates: door on right wall at x=580→760, y=200→430 -->
+  <polygon points="620,200 720,200 760,430 620,438" fill="#FBBF24" opacity="0.6" stroke="#F59E0B" stroke-width="2"/>
+
+  <!-- ===== Floor features ===== -->
+  <!-- Floor reflection/light area (grid [4,2] was bright) -->
+  <ellipse cx="500" cy="520" rx="120" ry="40" fill="#FBBF24" opacity="0.15"/>
+
+  <!-- ===== k-NN interpolation overlay ===== -->
+  <polygon points="0,0 800,0 800,60 620,162 180,162 0,60" fill="url(#knn)"/>
+  <polygon points="0,60 180,162 180,438 0,600" fill="url(#knn)"/>
+  <polygon points="800,60 620,162 620,438 800,600" fill="url(#knn)"/>
+  <polygon points="0,600 180,438 620,438 800,600" fill="url(#knn)"/>
+
+  <!-- ===== Metric Prior Anchor Points (white crosses) ===== -->
+  <g stroke="white" stroke-width="2" opacity="0.85">
+    <!-- Wall-ceiling-floor junction anchors -->
+    <line x1="176" y1="158" x2="184" y2="166"/><line x1="184" y1="158" x2="176" y2="166"/>
+    <line x1="616" y1="158" x2="624" y2="166"/><line x1="624" y1="158" x2="616" y2="166"/>
+    <line x1="176" y1="434" x2="184" y2="442"/><line x1="184" y1="434" x2="176" y2="442"/>
+    <line x1="616" y1="434" x2="624" y2="442"/><line x1="624" y1="434" x2="616" y2="442"/>
+
+    <!-- Window corner anchors -->
+    <line x1="226" y1="176" x2="234" y2="184"/><line x1="234" y1="176" x2="226" y2="184"/>
+    <line x1="566" y1="176" x2="574" y2="184"/><line x1="574" y1="176" x2="566" y2="184"/>
+    <line x1="226" y1="416" x2="234" y2="424"/><line x1="234" y1="416" x2="226" y2="424"/>
+    <line x1="566" y1="416" x2="574" y2="424"/><line x1="574" y1="416" x2="566" y2="424"/>
+
+    <!-- Door anchors -->
+    <line x1="616" y1="196" x2="624" y2="204"/><line x1="624" y1="196" x2="616" y2="204"/>
+    <line x1="756" y1="426" x2="764" y2="434"/><line x1="764" y1="426" x2="756" y2="434"/>
+
+    <!-- Floor center anchor (user measurement point) -->
+    <line x1="396" y1="516" x2="404" y2="524"/><line x1="404" y1="516" x2="396" y2="524"/>
+  </g>
+
+  <!-- ===== User metric prior label ===== -->
+  <rect x="370" y="488" width="60" height="18" rx="4" fill="white" opacity="0.9"/>
+  <text x="400" y="501" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#1E293B" font-weight="700">度量锚点</text>
+  <line x1="400" y1="506" x2="400" y2="520" stroke="white" stroke-width="1" stroke-dasharray="3,2" opacity="0.7"/>
+
+  <!-- ===== Depth contour lines ===== -->
+  <g fill="none" stroke="white" stroke-width="0.8" opacity="0.1">
+    <polygon points="90,60 270,162 270,438 90,600"/>
+    <polygon points="180,60 360,162 360,438 180,600"/>
+    <polygon points="620,60 540,162 540,438 620,600"/>
+    <polygon points="710,60 630,162 630,438 710,600"/>
+  </g>
+
+  <!-- ===== LEGEND ===== -->
+  <rect x="555" y="8" width="238" height="108" rx="8" fill="rgba(15,23,42,0.92)"/>
+
+  <text x="674" y="26" text-anchor="middle" font-family="sans-serif" font-size="11" fill="white" font-weight="700">Prior Depth Anything</text>
+
+  <!-- Color bar -->
+  <rect x="568" y="36" width="212" height="10" rx="3" fill="url(#depthBar)"/>
+  <text x="568" y="60" font-family="sans-serif" font-size="7" fill="rgba(255,255,255,0.6)">近 (0.5m)</text>
+  <text x="780" y="60" text-anchor="end" font-family="sans-serif" font-size="7" fill="rgba(255,255,255,0.6)">远 (≥5m)</text>
+
+  <line x1="568" y1="68" x2="778" y2="68" stroke="rgba(255,255,255,0.2)" stroke-width="0.5"/>
+
+  <text x="674" y="82" text-anchor="middle" font-family="sans-serif" font-size="8" fill="rgba(255,255,255,0.8)">
+    阶段一: 冻结MDE → 相对深度
+  </text>
+  <text x="674" y="95" text-anchor="middle" font-family="sans-serif" font-size="8" fill="rgba(255,255,255,0.8)">
+    阶段二: k-NN度量对齐 (用户锚点)
+  </text>
+  <text x="674" y="108" text-anchor="middle" font-family="sans-serif" font-size="7" fill="rgba(255,255,255,0.45)">
+    白色十字 = 已知深度先验 | 虚线 = 深度等高线
+  </text>
+
+  <!-- Metric prior note -->
+  <rect x="8" y="572" width="200" height="22" rx="4" fill="rgba(15,23,42,0.7)"/>
+  <text x="108" y="587" text-anchor="middle" font-family="sans-serif" font-size="9" fill="white">基于用户输入的度量锚点对齐</text>
+</svg>
