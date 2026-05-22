@@ -83,8 +83,8 @@
         <div class="container hero__content">
           <div class="hero__text">
 
-            <h1 class="hero__title">AI空间测算<span class="hero__highlight"> + </span>适老化改造方案<br>让每一位老人住得更<strong class="hero__gradient">安心</strong></h1>
-            <p class="hero__desc">手机拍照即可完成全屋空间测量。AI驱动，一键生成个性化适老化改造方案。让科技守护每一位老人的居家安全。</p>
+            <h1 class="hero__title">AI空间测算<span class="hero__highlight"> + </span>适老化改造方案</h1>
+            <p class="hero__desc">让每一位老人住得更<strong>安心</strong>。手机拍照即可完成全屋空间测量，AI驱动一键生成个性化适老化改造方案。</p>
             <div class="hero__actions">
               <a href="#/upload" class="btn btn--primary btn--lg">开始测量</a>
               <a href="#home-features" class="btn btn--secondary btn--lg hero-scroll-link">了解更多 ▾</a>
@@ -93,27 +93,22 @@
           <div class="hero__visual">
             <div class="hero__pipeline-visual">
               <div class="hero__hero-card hero__hero-card--photo">
-                <div class="hero__card-header">
-                  <span class="hero__card-step">01 上传照片</span>
+                <div class="hero__card-image-wrap">
+                  <img src="assets/images/room_sample_view.jpg" alt="居家空间照片" class="hero__card-image">
                   <span class="hero__card-tag">实景采集</span>
                 </div>
-                <img src="assets/images/room_sample_view.jpg" alt="居家空间照片" class="hero__card-image">
               </div>
 
               <div class="hero__hero-card hero__hero-card--depth">
-                <div class="hero__card-header">
-                  <span class="hero__card-step">02 深度图</span>
+                <div class="hero__card-image-wrap">
+                  <img src="assets/images/room_sample_depth_prior_style.png" alt="深度图" class="hero__card-image hero__card-image--depth">
                   <span class="hero__card-tag">PriorDA</span>
                 </div>
-                <img src="assets/images/room_sample_depth_prior_style.png" alt="深度图" class="hero__card-image hero__card-image--depth">
               </div>
 
               <div class="hero__hero-card hero__hero-card--model">
-                <div class="hero__card-header">
-                  <span class="hero__card-step">03 3D重建</span>
-                  <span class="hero__card-tag">空间结构</span>
-                </div>
-                <div class="hero__wireframe-room">
+                <div class="hero__card-image-wrap">
+                  <div class="hero__wireframe-room">
                   <div class="hero__wireframe-plane hero__wireframe-plane--floor"></div>
                   <div class="hero__wireframe-plane hero__wireframe-plane--wall"></div>
                   <div class="hero__wireframe-box hero__wireframe-box--sofa"></div>
@@ -122,7 +117,9 @@
                   <span class="hero__wireframe-label hero__wireframe-label--w">过道 0.92m</span>
                   <span class="hero__wireframe-label hero__wireframe-label--h">门槛 24mm</span>
                 </div>
+                <span class="hero__card-tag">空间结构</span>
               </div>
+            </div>
 
               <div class="hero__floating-metrics">
                 <div class="hero__metric-card hero__metric-card--danger">
@@ -431,21 +428,21 @@
             <div class="dimension-field">
               <label>房间宽度</label>
               <div class="dimension-field__input">
-                <input type="number" id="dim-width-input" class="input" value="4.2" min="1.0" max="20.0" step="0.1">
+                <input type="number" id="dim-width-input" class="input" value="2.0" min="1.0" max="20.0" step="0.1">
                 <span>m</span>
               </div>
             </div>
             <div class="dimension-field">
               <label>房间进深</label>
               <div class="dimension-field__input">
-                <input type="number" id="dim-depth-input" class="input" value="5.4" min="1.0" max="20.0" step="0.1">
+                <input type="number" id="dim-depth-input" class="input" value="2.5" min="1.0" max="20.0" step="0.1">
                 <span>m</span>
               </div>
             </div>
             <div class="dimension-field">
               <label>房间层高</label>
               <div class="dimension-field__input">
-                <input type="number" id="dim-height-input" class="input" value="2.8" min="1.5" max="5.0" step="0.1">
+                <input type="number" id="dim-height-input" class="input" value="2.6" min="1.5" max="5.0" step="0.1">
                 <span>m</span>
               </div>
             </div>
@@ -570,9 +567,10 @@
             <div class="vis-info__row"><span>面积</span><span>22.68 m²</span></div>
             <div class="vis-info__row"><span>宽×深×高</span><span>4.2 × 5.4 × 2.8 m</span></div>
           </div>
-          <h4>房间切换</h4>
+          <h4>改造前后</h4>
           <div class="vis-toggles">
-            <button class="btn btn--primary btn--sm" data-room="卫生间">卫生间</button>
+            <button class="btn btn--primary btn--sm" data-room="改造前">改造前</button>
+            <button class="btn btn--ghost btn--sm" data-room="改造后">改造后</button>
           </div>
           <h4>视角预设</h4>
           <div class="vis-presets">
@@ -661,17 +659,18 @@
         <div class="plan-floorplan" id="plan-floorplan">
           <h3>改造平面图</h3>
           <div class="floorplan-canvas">
-            <div class="floorplan-zone" style="left:5%;top:5%;width:35%;height:45%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-bathroom">
-              <span class="floorplan-zone__label floorplan-zone__label--high">卫生间 🔴</span>
+            <!-- 卫生间平面图 2.0m × 2.5m -->
+            <div class="floorplan-zone" style="left:50%;top:5%;width:45%;height:40%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-shower">
+              <span class="floorplan-zone__label floorplan-zone__label--high">淋浴区 🔴</span>
             </div>
-            <div class="floorplan-zone" style="right:8%;top:5%;width:28%;height:40%;background:rgba(249,115,22,0.15);border:2px solid #F97316;border-radius:8px" data-zone="zone-kitchen">
-              <span class="floorplan-zone__label floorplan-zone__label--medium">厨房 🟠</span>
+            <div class="floorplan-zone" style="left:8%;top:5%;width:35%;height:40%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-toilet">
+              <span class="floorplan-zone__label floorplan-zone__label--high">马桶区 🔴</span>
             </div>
-            <div class="floorplan-zone" style="left:5%;bottom:8%;width:65%;height:38%;background:rgba(59,130,246,0.1);border:2px solid #3B82F6;border-radius:8px" data-zone="zone-livingroom">
-              <span class="floorplan-zone__label floorplan-zone__label--low">客厅 🔵</span>
+            <div class="floorplan-zone" style="left:8%;top:52%;width:40%;height:40%;background:rgba(249,115,22,0.15);border:2px solid #F97316;border-radius:8px" data-zone="zone-wash">
+              <span class="floorplan-zone__label floorplan-zone__label--medium">洗手台 🟠</span>
             </div>
-            <div class="floorplan-zone" style="right:5%;bottom:25%;width:22%;height:30%;background:rgba(139,92,246,0.1);border:2px solid #8B5CF6;border-radius:8px" data-zone="zone-bedroom">
-              <span class="floorplan-zone__label floorplan-zone__label--low">卧室 🟣</span>
+            <div class="floorplan-zone" style="right:8%;top:52%;width:42%;height:40%;background:rgba(59,130,246,0.1);border:2px solid #3B82F6;border-radius:8px" data-zone="zone-path">
+              <span class="floorplan-zone__label floorplan-zone__label--low">通行区 🔵</span>
             </div>
           </div>
           <div class="floorplan-legend">

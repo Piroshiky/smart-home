@@ -69,13 +69,13 @@ window.mount_upload = function () {
     useSampleBtn.addEventListener('click', e => {
       e.preventDefault();
       e.stopPropagation();
-      if (previewName) previewName.textContent = 'room_sample.png';
-      if (previewSize) previewSize.textContent = '示例图片';
+      if (previewName) previewName.textContent = 'wc.jpg';
+      if (previewSize) previewSize.textContent = '示例图片（卫生间）';
       if (previewImg) previewImg.src = MD.room.images.original;
       if (uploadInner) uploadInner.style.display = 'none';
       if (uploadPreview) uploadPreview.style.display = 'block';
       resetStepper();
-      runPipeline(MD.room.images.original, { name: 'room_sample.png', sizeLabel: '示例图片' });
+      runPipeline(MD.room.images.original, { name: 'wc.jpg', sizeLabel: '示例图片（卫生间）' });
     });
   }
 
@@ -224,7 +224,7 @@ window.mount_upload = function () {
   function isRoomSample(imageSrc, fileMeta) {
     const src = String(imageSrc || '').toLowerCase();
     const name = String(fileMeta?.name || '').toLowerCase();
-    return src.includes('room_sample.png') || src.includes('assets/images/room_sample') || name === 'room_sample.png';
+    return src.includes('wc.jpg') || src.includes('room_sample.png') || src.includes('assets/images/room_sample') || name === 'wc.jpg' || name === 'room_sample.png';
   }
 
   function getSampleDepthArtifacts(img, dims) {
@@ -376,69 +376,56 @@ window.mount_upload = function () {
     const colors = extractRoomColors(img);
     const issues = [
       issue({
-        type: '过道过窄',
-        area: '公共通道',
-        severity: 'high',
-        measuredValue: '0.92m',
-        standardValue: '建议≥1.20m',
-        detail: '主要通行区域净宽不足，助行器和轮椅会车困难。',
-        ref: 'GB 50763 / MZ/T 218-2024 §5.1.2',
-        fix: '门宽拓展/过道拓宽',
-        estimatedCost: 3200
-      }),
-      issue({
-        type: '门槛高差',
-        area: '房间连接节点',
-        severity: 'high',
-        measuredValue: '24mm',
-        standardValue: '≤15mm并设坡面调节',
-        detail: '门槛高差偏大，夜间通行存在绊倒风险。',
-        ref: 'MZ/T 218-2024 §5.1.1.1',
-        fix: '门槛去除/坡道改造',
-        estimatedCost: 1500
-      }),
-      issue({
-        type: '卫浴布局不佳',
+        type: '地面防滑不足',
         area: '卫生间',
-        severity: 'medium',
-        measuredValue: '1.03m',
-        standardValue: '宜预留轮椅转向和坐姿洗浴空间',
-        detail: '湿区净空偏紧，坐姿洗浴与照护操作受限。',
-        ref: 'MZ/T 218-2024 §5.1.11',
-        fix: '卫生间无障碍改造',
-        estimatedCost: 8200
+        severity: 'high',
+        measuredValue: '潮湿瓷砖无防滑处理',
+        standardValue: '湿区地面应设防滑处理，摩擦系数≥0.5',
+        detail: '卫生间地面为普通瓷砖，遇水易滑，跌倒风险高。建议铺设防滑地砖或防滑垫。',
+        ref: 'MZ/T 218-2024 §5.1.12',
+        fix: '卫生间防滑改造',
+        estimatedCost: 3500
       }),
       issue({
-        type: '缺少扶手',
-        area: '卫生间/过道',
-        severity: 'medium',
-        measuredValue: '未识别连续扶手',
-        standardValue: '按行动路线设置安全扶手',
-        detail: '起身与转身支撑不足，建议增设L型与一字型扶手。',
+        type: '缺少安全扶手',
+        area: '卫生间',
+        severity: 'high',
+        measuredValue: '马桶区及淋浴区均未安装扶手',
+        standardValue: '马桶旁及淋浴区应按行动路线设置安全扶手',
+        detail: '如厕起身与淋浴转身缺乏支撑点，建议在马桶侧方安装L型扶手，淋浴区安装一字型扶手。',
         ref: 'MZ/T 218-2024 §5.1.6',
         fix: '安全扶手安装',
+        estimatedCost: 1800
+      }),
+      issue({
+        type: '淋浴区无隔断',
+        area: '卫生间',
+        severity: 'medium',
+        measuredValue: '淋浴区与干区未分隔',
+        standardValue: '淋浴区宜设挡水条或浴帘，干湿分离',
+        detail: '淋浴水外溅增加地面湿滑风险，建议加装挡水条与浴帘实现干湿分离。',
+        ref: 'GB 50763 §5.3',
+        fix: '淋浴区干湿分离改造',
         estimatedCost: 2200
       }),
       issue({
         type: '照明不足',
-        area: '过道/起居室',
-        severity: 'low',
-        measuredValue: '88lx',
-        standardValue: '活动区域建议≥100lx',
-        detail: '夜间路径照度偏低，建议加装感应脚灯。',
+        area: '卫生间',
+        severity: 'medium',
+        measuredValue: '72lx',
+        standardValue: '卫生间照度建议≥100lx',
+        detail: '卫生间整体照度偏低，老人夜间使用存在安全隐患。建议增设顶灯并加装感应夜灯。',
         ref: 'MZ/T 218-2024 §5.1.4',
         fix: '照明改善/感应灯安装',
-        estimatedCost: 1600
+        estimatedCost: 1200
       })
     ];
 
     const metrics = {
-      corridorWidth: 0.92,
-      thresholdHeight: 24,
-      bathroomClearance: 1.03,
-      furnitureClearance: 0.84,
-      wallBearingCondition: '需复核',
-      avgBrightness: 88,
+      bathroomClearance: 0.85,
+      thresholdHeight: 18,
+      furnitureClearance: 0.62,
+      avgBrightness: 72,
       obstacleCount: issues.length,
       pixelScale: round4(dims.width / Math.max(img?.naturalWidth || 1, 1)),
       pointCloudCount: estimatePointCount(dims),

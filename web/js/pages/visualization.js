@@ -57,8 +57,8 @@ window.mount_3d = function () {
       };
       // Initialize scene without procedural room
       TM.init('three-canvas', { skipRoom: true });
-      // Load the single published model.
-      TM.loadGLB('assets/models/卫生间.glb');
+      // Load default before-renovation model
+      TM.loadGLB('assets/models/未改造厕所.glb');
     } catch (err) {
       console.warn('GLB viewer init failed:', err);
       if (loader) loader.style.display = 'none';
@@ -111,9 +111,9 @@ window.mount_3d = function () {
     if (srcDepth) srcDepth.style.display = 'none';
 
     const rows = document.querySelectorAll('.vis-info__row span:last-child');
-    if (rows[0]) rows[0].textContent = 'GLB模型';
-    if (rows[1]) rows[1].textContent = '-';
-    if (rows[2]) rows[2].textContent = '卫生间';
+    if (rows[0]) rows[0].textContent = '卫生间';
+    if (rows[1]) rows[1].textContent = '5.0 m²';
+    if (rows[2]) rows[2].textContent = '2.0 × 2.5 × 2.6 m';
   }
 };
 

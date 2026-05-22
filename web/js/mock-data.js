@@ -3,18 +3,18 @@ window.MockData = {
 
   // ==== Room Measurement Data ====
   room: {
-    roomId: 'RM-2024-001',
-    roomType: '客厅',
-    captureDate: '2024-06-15 14:30',
-    dimensions: { width: 4.2, depth: 5.4, height: 2.8, area: 22.68 },
-    confidence: 0.97,
+    roomId: 'RM-2024-002',
+    roomType: '卫生间',
+    captureDate: '2024-06-20 09:15',
+    dimensions: { width: 2.0, depth: 2.5, height: 2.6, area: 5.0 },
+    confidence: 0.95,
     detectedFeatures: [
-      { type: 'door', count: 2, positions: ['东墙', '南墙'] },
-      { type: 'window', count: 1, positions: ['北墙'] },
-      { type: 'furniture', count: 3, items: ['沙发', '茶几', '电视柜'] }
+      { type: 'door', count: 1, positions: ['南墙'] },
+      { type: 'window', count: 1, positions: ['东墙'] },
+      { type: 'furniture', count: 3, items: ['马桶', '洗手台', '淋浴区'] }
     ],
-    depthQuality: 'excellent',
-    images: { original: 'assets/images/room_sample.png', depthMap: 'assets/images/room_sample_depth_prior_style.png' }
+    depthQuality: 'good',
+    images: { original: 'assets/images/wc.jpg', depthMap: 'assets/images/room_sample_depth_prior_style.png' }
   },
 
   // ==== Pain Points ====

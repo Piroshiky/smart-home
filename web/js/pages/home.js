@@ -3,6 +3,13 @@
 window.mount_home = function () {
   const MD = window.MockData;
 
+  // Hero cards sequential appear animation
+  setTimeout(() => {
+    document.querySelectorAll('.hero__hero-card').forEach((card, i) => {
+      setTimeout(() => card.classList.add('visible'), i * 250);
+    });
+  }, 300);
+
   // IntersectionObserver for scroll reveals
   window._homeObserver = observeReveal('.reveal');
 

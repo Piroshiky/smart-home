@@ -643,7 +643,8 @@ window.ThreeManager = {
 
 	  switchRoom(roomKey) {
 	    const urls = {
-	      "卫生间": "assets/models/卫生间.glb"
+	      "改造前": "assets/models/未改造厕所.glb",
+	      "改造后": "assets/models/改造后.glb"
 	    };
 	    if (urls[roomKey]) this.loadGLB(urls[roomKey]);
 	  },

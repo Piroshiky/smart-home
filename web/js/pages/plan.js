@@ -19,13 +19,10 @@ window.mount_plan = function () {
 
 function buildPlanFromIssues(issues, dims) {
   const priceTable = {
-    '门宽拓展/过道拓宽': { spec: '门洞拓宽至900mm，调整通行路径，预留轮椅与助行器通行空间', unitPrice: 3200, materialRatio: 0.42 },
-    '门槛去除/坡道改造': { spec: '去除门槛或铺设1:12坡面调节，衔接处防滑收口', unitPrice: 1500, materialRatio: 0.5 },
-    '卫生间无障碍改造': { spec: '湿区防滑、坐便器优化、淋浴区无高差、台盆容膝空间调整', unitPrice: 8200, materialRatio: 0.48 },
-    '墙体加固与扶手安装': { spec: '基层承重核验，必要时加固，安装304不锈钢扶手', unitPrice: 2600, materialRatio: 0.38 },
-    '安全扶手安装': { spec: 'L型+一字型组合扶手，承重≥1000N，颜色与墙面对比明显', unitPrice: 2200, materialRatio: 0.35 },
-    '家具重新布局/无障碍通行优化': { spec: '调整沙发、茶几、柜体位置，保留≥900mm主要通行宽度', unitPrice: 1000, materialRatio: 0.12 },
-    '照明改善/感应灯安装': { spec: '过道/床边/卫生间入口增加LED感应灯，大面板双控开关', unitPrice: 1600, materialRatio: 0.62 }
+    '卫生间防滑改造': { spec: '铺设防滑地砖，湿区摩擦系数≥0.5，接缝防水密封', unitPrice: 3500, materialRatio: 0.55 },
+    '安全扶手安装': { spec: 'L型+一字型组合扶手，承重≥1000N，304不锈钢材质，颜色与墙面对比明显', unitPrice: 1800, materialRatio: 0.35 },
+    '淋浴区干湿分离改造': { spec: '加装挡水条与浴帘/玻璃隔断，实现干湿分离，减少水渍外溅', unitPrice: 2200, materialRatio: 0.45 },
+    '照明改善/感应灯安装': { spec: '卫生间顶灯增亮+马桶区感应夜灯，大面板双控开关', unitPrice: 1200, materialRatio: 0.58 }
   };
   const colorMap = { high: '#EF4444', medium: '#F97316', low: '#3B82F6' };
   const zoneMap = {};
@@ -283,14 +280,11 @@ function clearDynamicPlan() {
 
 function zoneNameForIssue(type) {
   return ({
-    '过道过窄': '公共通道',
-    '门槛高差': '房间连接节点',
-    '卫浴布局不佳': '卫生间',
-    '墙体承重待核验': '卫生间/过道墙面',
-    '缺少扶手': '卫生间/过道',
-    '家具摆放障碍': '客厅',
-    '照明不足': '过道/起居室'
-  })[type] || '全屋';
+    '地面防滑不足': '卫生间',
+    '缺少安全扶手': '卫生间',
+    '淋浴区无隔断': '卫生间',
+    '照明不足': '卫生间'
+  })[type] || '卫生间';
 }
 
 function badgeType(severity) {

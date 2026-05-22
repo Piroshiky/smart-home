@@ -107,7 +107,19 @@
   box-shadow: 0 24px 60px rgba(37, 99, 235, 0.12);
   overflow: hidden;
   backdrop-filter: blur(10px);
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
 }
+
+.hero__hero-card.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hero__hero-card--photo { transition-delay: 0.1s; }
+.hero__hero-card--depth { transition-delay: 0.35s; }
+.hero__hero-card--model { transition-delay: 0.6s; }
 
 .hero__hero-card--photo {
   top: 36px;
@@ -130,29 +142,25 @@
   padding-bottom: var(--space-4);
 }
 
-.hero__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
-}
-
-.hero__card-step {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--color-text-primary);
+.hero__card-image-wrap {
+  position: relative;
+  padding: var(--space-4);
 }
 
 .hero__card-tag {
+  position: absolute;
+  top: 20px;
+  right: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #EFF6FF;
-  color: var(--color-primary);
-  font-size: 0.75rem;
+  background: rgba(37, 99, 235, 0.85);
+  color: #fff;
+  font-size: 0.7rem;
   font-weight: 600;
+  z-index: 2;
 }
 
 .hero__card-image {
