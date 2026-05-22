@@ -94,29 +94,21 @@
             <div class="hero__pipeline-visual">
               <div class="hero__hero-card hero__hero-card--photo">
                 <div class="hero__card-image-wrap">
-                  <img src="assets/images/room_sample_view.jpg" alt="居家空间照片" class="hero__card-image">
+                  <img src="assets/images/wc.jpg" alt="卫生间实景照片" class="hero__card-image">
                   <span class="hero__card-tag">实景采集</span>
                 </div>
               </div>
 
               <div class="hero__hero-card hero__hero-card--depth">
                 <div class="hero__card-image-wrap">
-                  <img src="assets/images/room_sample_depth_prior_style.png" alt="深度图" class="hero__card-image hero__card-image--depth">
+                  <img src="assets/images/wc-depth.jpg" alt="深度图" class="hero__card-image hero__card-image--depth">
                   <span class="hero__card-tag">PriorDA</span>
                 </div>
               </div>
 
               <div class="hero__hero-card hero__hero-card--model">
                 <div class="hero__card-image-wrap">
-                  <div class="hero__wireframe-room">
-                  <div class="hero__wireframe-plane hero__wireframe-plane--floor"></div>
-                  <div class="hero__wireframe-plane hero__wireframe-plane--wall"></div>
-                  <div class="hero__wireframe-box hero__wireframe-box--sofa"></div>
-                  <div class="hero__wireframe-box hero__wireframe-box--table"></div>
-                  <div class="hero__wireframe-path"></div>
-                  <span class="hero__wireframe-label hero__wireframe-label--w">过道 0.92m</span>
-                  <span class="hero__wireframe-label hero__wireframe-label--h">门槛 24mm</span>
-                </div>
+                  <img src="assets/images/wc-3d.jpg" alt="3D重建" class="hero__card-image">
                 <span class="hero__card-tag">空间结构</span>
               </div>
             </div>
@@ -558,7 +550,7 @@
             </div>
             <div class="vis-source-card">
               <span>深度图</span>
-              <img id="vis-source-depth" src="assets/images/room_sample_depth_prior_style.png" alt="深度图">
+              <img id="vis-source-depth" src="assets/images/wc-depth.jpg" alt="深度图">
             </div>
           </div>
           <h3>房间信息</h3>
@@ -661,16 +653,16 @@
           <h3>改造平面图</h3>
           <div class="floorplan-canvas">
             <!-- 卫生间平面图 2.0m × 2.5m -->
-            <div class="floorplan-zone" style="left:50%;top:5%;width:45%;height:40%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-shower">
+            <div class="floorplan-zone" style="left:8%;top:5%;width:84%;height:33%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-shower">
               <span class="floorplan-zone__label floorplan-zone__label--high">淋浴区 🔴</span>
             </div>
-            <div class="floorplan-zone" style="left:8%;top:5%;width:35%;height:40%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-toilet">
+            <div class="floorplan-zone" style="left:60%;top:40%;width:35%;height:24%;background:rgba(239,68,68,0.15);border:2px solid #EF4444;border-radius:8px" data-zone="zone-toilet">
               <span class="floorplan-zone__label floorplan-zone__label--high">马桶区 🔴</span>
             </div>
-            <div class="floorplan-zone" style="left:8%;top:52%;width:40%;height:40%;background:rgba(249,115,22,0.15);border:2px solid #F97316;border-radius:8px" data-zone="zone-wash">
+            <div class="floorplan-zone" style="left:55%;top:66%;width:40%;height:35%;background:rgba(249,115,22,0.15);border:2px solid #F97316;border-radius:8px" data-zone="zone-wash">
               <span class="floorplan-zone__label floorplan-zone__label--medium">洗手台 🟠</span>
             </div>
-            <div class="floorplan-zone" style="right:8%;top:52%;width:42%;height:40%;background:rgba(59,130,246,0.1);border:2px solid #3B82F6;border-radius:8px" data-zone="zone-path">
+            <div class="floorplan-zone" style="left:8%;top:41%;width:42%;height:55%;background:rgba(59,130,246,0.1);border:2px solid #3B82F6;border-radius:8px" data-zone="zone-path">
               <span class="floorplan-zone__label floorplan-zone__label--low">通行区 🔵</span>
             </div>
           </div>
