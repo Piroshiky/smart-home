@@ -48,7 +48,8 @@
 .floorplan-canvas {
   position: relative;
   width: 100%;
-  height: 400px;
+  aspect-ratio: 2 / 2.5;
+  max-height: 450px;
   background: #F8FAFC;
   border: 2px solid var(--color-border);
   border-radius: var(--radius-lg);
