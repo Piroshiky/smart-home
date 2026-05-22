@@ -136,7 +136,7 @@
 }
 
 .hero__hero-card--model {
-  left: 88px;
+  left: -10px;
   bottom: 34px;
   width: 356px;
   padding-bottom: var(--space-4);
