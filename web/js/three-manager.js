@@ -567,7 +567,11 @@ window.ThreeManager = {
   animate() {
     if (!this.renderer || !this.scene || !this.camera) return;
     this.animationId = requestAnimationFrame(() => this.animate());
-    this.controls.update();
+    if (this._wasWalkMode) {
+      this._updateWalkMovement();
+    } else if (this.controls) {
+      this.controls.update();
+    }
     this.renderer.render(this.scene, this.camera);
   },
 
@@ -649,6 +653,150 @@ window.ThreeManager = {
 	    if (urls[roomKey]) this.loadGLB(urls[roomKey]);
 	  },
 
+  enableWalkMode() {
+    if (!window.PointerLockControls || !this.renderer) return;
+    this._wasWalkMode = true;
+    this._walkMoving = { forward: false, backward: false, left: false, right: false };
+    this._walkClock = new THREE.Clock();
+    this._walkSpeed = 2.5;
+
+    // Save current orbit state
+    this._orbitCamPos = this.camera.position.clone();
+    this._orbitTarget = this.controls.target.clone();
+
+    // Switch to PointerLockControls
+    this._walkControls = new window.PointerLockControls(this.camera, this.renderer.domElement);
+    this._walkControls.lock();
+
+    // Position camera at eye height in the center of the room
+    this.camera.position.set(0, 1.6, 0);
+    this._walkControls.getObject().position.copy(this.camera.position);
+
+    this._walkControls.addEventListener('lock', () => {
+      if (this._onWalkChange) this._onWalkChange(true);
+      this._bindWalkKeys();
+    });
+
+    this._walkControls.addEventListener('unlock', () => {
+      if (this._onWalkChange) this._onWalkChange(false);
+      this.disableWalkMode();
+    });
+
+    // Hide orbit controls cursor, use pointer lock style
+    this.renderer.domElement.style.cursor = 'none';
+  },
+
+  disableWalkMode() {
+    if (!this._wasWalkMode) return;
+    this._wasWalkMode = false;
+    this._unbindWalkKeys();
+    if (this._walkControls) {
+      this._walkControls.unlock();
+      this._walkControls.dispose();
+      this._walkControls = null;
+    }
+    this.renderer.domElement.style.cursor = '';
+
+    // Restore orbit controls
+    if (this._orbitCamPos) {
+      this.camera.position.copy(this._orbitCamPos);
+      this.controls.target.copy(this._orbitTarget);
+      this.controls.update();
+    }
+  },
+
+  _bindWalkKeys() {
+    this._onKeyDown = (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp': this._walkMoving.forward = true; break;
+        case 'KeyS': case 'ArrowDown': this._walkMoving.backward = true; break;
+        case 'KeyA': case 'ArrowLeft': this._walkMoving.left = true; break;
+        case 'KeyD': case 'ArrowRight': this._walkMoving.right = true; break;
+      }
+    };
+    this._onKeyUp = (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp': this._walkMoving.forward = false; break;
+        case 'KeyS': case 'ArrowDown': this._walkMoving.backward = false; break;
+        case 'KeyA': case 'ArrowLeft': this._walkMoving.left = false; break;
+        case 'KeyD': case 'ArrowRight': this._walkMoving.right = false; break;
+      }
+    };
+    document.addEventListener('keydown', this._onKeyDown);
+    document.addEventListener('keyup', this._onKeyUp);
+  },
+
+  _unbindWalkKeys() {
+    if (this._onKeyDown) document.removeEventListener('keydown', this._onKeyDown);
+    if (this._onKeyUp) document.removeEventListener('keyup', this._onKeyUp);
+    this._onKeyDown = null;
+    this._onKeyUp = null;
+    this._walkMoving = null;
+  },
+
+  _updateWalkMovement() {
+    if (!this._wasWalkMode || !this._walkControls || !this._walkControls.isLocked) return;
+    const delta = Math.min(this._walkClock.getDelta(), 0.1);
+    const speed = this._walkSpeed * delta;
+    const dir = new THREE.Vector3();
+
+    if (this._walkMoving.forward) dir.z -= 1;
+    if (this._walkMoving.backward) dir.z += 1;
+    if (this._walkMoving.left) dir.x -= 1;
+    if (this._walkMoving.right) dir.x += 1;
+    if (dir.length() === 0) return;
+
+    dir.normalize();
+
+    // Get camera's forward/right direction (ignore Y for ground-plane movement)
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    forward.y = 0; forward.normalize();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    right.y = 0; right.normalize();
+
+    const move = new THREE.Vector3();
+    move.addScaledVector(forward, -dir.z * speed);
+    move.addScaledVector(right, dir.x * speed);
+
+    // Collision check: raycast in movement direction
+    if (this._checkWalkCollision(move)) {
+      // Try sliding along X only
+      const moveX = new THREE.Vector3(move.x, 0, 0);
+      if (!this._checkWalkCollision(moveX)) {
+        this._walkControls.moveRight(move.x);
+      }
+      // Try sliding along Z only
+      const moveZ = new THREE.Vector3(0, 0, move.z);
+      if (!this._checkWalkCollision(moveZ)) {
+        this._walkControls.moveForward(-move.z);
+      }
+    } else {
+      this._walkControls.moveRight(move.x);
+      this._walkControls.moveForward(-move.z);
+    }
+  },
+
+  _checkWalkCollision(moveVec) {
+    if (!this.meshes['glbModel'] || moveVec.length() < 0.001) return false;
+    const raycaster = new THREE.Raycaster();
+    const origin = this.camera.position.clone();
+    const dir = moveVec.clone().normalize();
+    const dist = moveVec.length() + 0.15;
+
+    // Cast a slightly thicker ray (multiple rays for better detection)
+    const offsets = [
+      [0, 0], [-0.2, 0], [0.2, 0], [0, -0.3], [0, 0.3]
+    ];
+    for (const [ox, oy] of offsets) {
+      const o = origin.clone();
+      o.x += ox; o.y += oy;
+      raycaster.set(o, dir);
+      const hits = raycaster.intersectObject(this.meshes['glbModel'], true);
+      if (hits.length > 0 && hits[0].distance < dist) return true;
+    }
+    return false;
+  },
+
   toggleLayer(layer, visible) {
     const groups = {
       'furniture': ['sofa', 'sofaSeat', 'tableTop', 'cabinet', 'tv', 'lampPole', 'lampShade', 'picFrame', 'picArt', 'lampBase',
@@ -670,8 +818,10 @@ window.ThreeManager = {
   },
 
   dispose() {
+    if (this._wasWalkMode) this.disableWalkMode();
     if (this.animationId) { cancelAnimationFrame(this.animationId); this.animationId = null; }
     if (this.controls) { this.controls.dispose(); this.controls = null; }
+    if (this._walkControls) { this._walkControls.dispose(); this._walkControls = null; }
     if (this.scene) {
       this.scene.traverse(obj => {
         if (obj.geometry) obj.geometry.dispose();

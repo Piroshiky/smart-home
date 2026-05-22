@@ -583,6 +583,7 @@
           <button class="btn btn--ghost btn--sm" id="vis-zoomin">+ 放大</button>
           <button class="btn btn--ghost btn--sm" id="vis-zoomout">- 缩小</button>
           <button class="btn btn--ghost btn--sm" id="vis-reset">重置视角</button>
+          <button class="btn btn--accent btn--sm" id="vis-walk">漫游模式</button>
         </div>
       </div>
     </div>
@@ -939,11 +940,13 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     window.THREE = THREE;
     window.OrbitControls = OrbitControls;
+    window.PointerLockControls = PointerLockControls;
     window.GLTFLoader = GLTFLoader;
-    console.log('Three.js r' + THREE.REVISION + ' + OrbitControls + GLTFLoader ready');
+    console.log('Three.js r' + THREE.REVISION + ' + OrbitControls + PointerLock + GLTFLoader ready');
   </script>
 </body>
 </html>

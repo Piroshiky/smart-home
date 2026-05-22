@@ -85,6 +85,22 @@ window.mount_3d = function () {
       TM.setView('corner');
     });
 
+    // Walk mode toggle
+    const walkBtn = document.getElementById('vis-walk');
+    TM._onWalkChange = function (walking) {
+      if (walkBtn) walkBtn.textContent = walking ? '退出漫游 (ESC)' : '漫游模式';
+      if (walkBtn) walkBtn.classList.toggle('btn--accent', !walking);
+      if (walkBtn && walking) walkBtn.classList.add('btn--primary');
+      if (walkBtn && !walking) walkBtn.classList.remove('btn--primary');
+    };
+    walkBtn?.addEventListener('click', () => {
+      if (TM._wasWalkMode) {
+        TM.disableWalkMode();
+      } else {
+        TM.enableWalkMode();
+      }
+    });
+
     // Room switch buttons
     document.querySelectorAll('[data-room]').forEach(btn => {
       btn.addEventListener('click', function () {
