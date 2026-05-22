@@ -228,31 +228,9 @@ window.mount_upload = function () {
   }
 
   function getSampleDepthArtifacts(img, dims) {
-    if (sampleDepthCache && sampleDepthCache.depthMapURL) return sampleDepthCache;
-    const artifacts = {
-      depthMapURL: MD.room.images.depthMap,
-      confidence: 0.97,
-      edgeCount: 428,
-      stage1: {
-        relativeMin: 0.03,
-        relativeMax: 0.96,
-        model: 'Frozen MDE (sample fixed output)'
-      },
-      stage2: {
-        validPriorCount: 312,
-        knnK: 5,
-        depthMin: 0.38,
-        depthMax: Math.max(3.2, dims.depth),
-        scaleHint: 2.31,
-        offsetHint: 0.41
-      }
-    };
-    sampleDepthCache = {
-      ...artifacts,
-      confidence: Math.max(0.95, artifacts.confidence || 0.95)
-    };
-    return sampleDepthCache;
-  }
+    // Generate depth map from the actual uploaded image, not a pre-made one
+    return generateDepthArtifacts(img, dims);
+}
 
   function generateDepthArtifacts(img, dims) {
     const canvas = document.createElement('canvas');

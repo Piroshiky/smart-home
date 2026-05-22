@@ -10,6 +10,12 @@ window.mount_home = function () {
     });
   }, 300);
 
+  // Floating metrics appear after cards animation
+  setTimeout(() => {
+    const metrics = document.querySelector('.hero__floating-metrics');
+    if (metrics) metrics.classList.add('visible');
+  }, 1200);
+
   // IntersectionObserver for scroll reveals
   window._homeObserver = observeReveal('.reveal');
 
