@@ -388,21 +388,19 @@ window.mount_upload = function () {
   }
 
   function depthColor(depth) {
-    // Red (near) → Yellow (mid) → Blue (far)
-    const t = depth / 255;
+    // Smooth gradient: Red (near, t=1) → Yellow (mid, t=0.5) → Blue (far, t=0)
+    const t = depth / 255; // 1=near(red), 0=far(blue)
     let r, g, b;
-    if (t < 0.5) {
-      // Red → Yellow (green increases)
-      const k = t / 0.5;
-      r = Math.round(220 * (1 - k) + 255 * k);
-      g = Math.round(50 + 205 * k);
+    if (t > 0.5) {
+      const k = (t - 0.5) * 2; // 0→1 from mid to near
+      r = Math.round(255);
+      g = Math.round(255 * k);
       b = Math.round(50 * (1 - k));
     } else {
-      // Yellow → Blue (red decreases, blue increases)
-      const k = (t - 0.5) / 0.5;
-      r = Math.round(255 * (1 - k));
-      g = Math.round(255 * (1 - k * 0.6));
-      b = Math.round(50 + 205 * k);
+      const k = t * 2; // 0→1 from far to mid
+      r = Math.round(50 + 205 * k);
+      g = Math.round(50 + 205 * k);
+      b = Math.round(200 - 150 * k);
     }
     return [r, g, b];
   }
@@ -818,60 +816,40 @@ window.mount_upload = function () {
       }
     }
 
-    // Pass 2: texture density (local variance in 7×7 window, sampled every 2px)
-    const tex = new Float32Array(n);
-    const RAD = 3, STEP = 2;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        let sum = 0, sumSq = 0, cnt = 0;
-        for (let dy = -RAD; dy <= RAD; dy += STEP) {
-          for (let dx = -RAD; dx <= RAD; dx += STEP) {
-            const nx = x + dx, ny = y + dy;
-            if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-              const v = lum[ny * w + nx];
-              sum += v; sumSq += v * v; cnt++;
-            }
-          }
-        }
-        const mean = sum / cnt;
-        tex[p] = clamp((sumSq / cnt - mean * mean) * 8, 0, 1);
-      }
+    // Pass 2: find horizon (floor-wall boundary) via max horizontal edge density
+    let horizonY = Math.round(h * 0.52);
+    let maxEdgeRow = 0;
+    for (let y = Math.round(h * 0.25); y < Math.round(h * 0.75); y++) {
+      let rowEdge = 0;
+      for (let x = 0; x < w; x++) rowEdge += edge[y * w + x];
+      if (rowEdge > maxEdgeRow) { maxEdgeRow = rowEdge; horizonY = y; }
     }
+    const horizon = horizonY / Math.max(h - 1, 1);
 
-    // Pass 3: fast dark-channel (5×5 min luminance, every 2px)
-    const dark = new Float32Array(n);
-    const DRAD = 2;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        let dmin = 1;
-        for (let dy = -DRAD; dy <= DRAD; dy += STEP) {
-          for (let dx = -DRAD; dx <= DRAD; dx += STEP) {
-            const nx = x + dx, ny = y + dy;
-            if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-              if (lum[ny * w + nx] < dmin) dmin = lum[ny * w + nx];
-            }
-          }
-        }
-        dark[p] = dmin;
-      }
-    }
-
-    // Pass 4: combine cues → relative depth (0=near → 1=far)
+    // Pass 3: scene-aware depth (0=near → 1=far)
     let minRel = 1, maxRel = 0;
     for (let y = 0; y < h; y++) {
       const yNorm = y / Math.max(h - 1, 1);
       for (let x = 0; x < w; x++) {
         const p = y * w + x;
-        // Texture: smooth walls → far (0), grainy surfaces → near (1)
-        const texNear = tex[p];
-        // Dark channel: bright areas → near (0), dark patches → far (1)
-        const darkFar = 1 - dark[p];
-        // Geometric: floor at bottom (0), ceiling at top (1)
-        const geoFar = yNorm;
-        // Edge energy: strong edges → near (0), flat regions → far (1)
-        const edgeNear = edge[p];
+        let base;
 
-        const base = (1 - texNear) * 0.32 + darkFar * 0.18 + geoFar * 0.35 + (1 - edgeNear) * 0.15;
+        if (yNorm > horizon) {
+          // Floor region: depth smoothly from near (0) at bottom → mid-far (~0.65) at horizon
+          const floorT = (yNorm - horizon) / (1 - horizon); // 0 at horizon, 1 at bottom
+          base = (1 - floorT) * 0.65; // 0.65 at horizon, 0 at bottom
+          // Objects on floor push depth closer
+          const objPush = edge[p] * 0.15;
+          base = Math.max(0, base - objPush);
+        } else {
+          // Wall/ceiling: far depth with subtle vertical cue (top slightly further)
+          const wallT = (horizon - yNorm) / horizon; // 0 at horizon, 1 at top
+          base = 0.65 + wallT * 0.35; // 0.65 at horizon → 1.0 at top
+        }
+
+        // Brightness refines: darker pixels slightly further (shadow = depth cue)
+        base += (1 - lum[p]) * 0.08;
+
         rel[p] = clamp(base, 0, 1);
         if (rel[p] < minRel) minRel = rel[p];
         if (rel[p] > maxRel) maxRel = rel[p];
