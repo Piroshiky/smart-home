@@ -729,8 +729,9 @@ window.mount_upload = function () {
         const gradY = Math.abs(data[iy] - r) + Math.abs(data[iy + 1] - g) + Math.abs(data[iy + 2] - b);
         const edge = clamp((gradX + gradY) / 765, 0, 1);
         if (edge > 0.22) edgeCount++;
-        // Stage 1: frozen MDE-like relative depth (0 near -> 1 far)
-        const base = (1 - lum) * 0.52 + yNorm * 0.38 + edge * 0.1;
+        // Stage 1: frozen MDE-like relative depth (0 near → 1 far)
+        // Vertical gradient dominates (floor=near/bottom, ceiling=far/top)
+        const base = (1 - lum) * 0.15 + yNorm * 0.65 + edge * 0.2;
         const relDepth = clamp(base, 0, 1);
         rel[p] = relDepth;
         if (relDepth < minRel) minRel = relDepth;
