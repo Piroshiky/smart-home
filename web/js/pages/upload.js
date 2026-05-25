@@ -302,17 +302,23 @@ window.mount_upload = function () {
   }
 
   function depthColor(depth) {
+    // Red (near) → Yellow (mid) → Blue (far)
     const t = depth / 255;
-    if (t < 0.33) {
-      const k = t / 0.33;
-      return [Math.round(239 + (245 - 239) * k), Math.round(68 + (158 - 68) * k), Math.round(68 + (11 - 68) * k)];
+    let r, g, b;
+    if (t < 0.5) {
+      // Red → Yellow (green increases)
+      const k = t / 0.5;
+      r = Math.round(220 * (1 - k) + 255 * k);
+      g = Math.round(50 + 205 * k);
+      b = Math.round(50 * (1 - k));
+    } else {
+      // Yellow → Blue (red decreases, blue increases)
+      const k = (t - 0.5) / 0.5;
+      r = Math.round(255 * (1 - k));
+      g = Math.round(255 * (1 - k * 0.6));
+      b = Math.round(50 + 205 * k);
     }
-    if (t < 0.66) {
-      const k = (t - 0.33) / 0.33;
-      return [Math.round(245 + (16 - 245) * k), Math.round(158 + (185 - 158) * k), Math.round(11 + (129 - 11) * k)];
-    }
-    const k = (t - 0.66) / 0.34;
-    return [Math.round(16 + (37 - 16) * k), Math.round(185 + (99 - 185) * k), Math.round(129 + (235 - 129) * k)];
+    return [r, g, b];
   }
 
   function buildAnalysis(img, dims, artifacts) {
