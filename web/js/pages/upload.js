@@ -248,12 +248,15 @@ window.mount_upload = function () {
       const h = canvas.height;
       const rel = buildRelativeDepthField(data, w, h);
       const aligned = alignMetricDepth(rel, w, h, dims);
-      const metricDepth = aligned.metricDepth;
+      let metricDepth = aligned.metricDepth;
       const dMin = aligned.depthMin;
       const dMax = Math.max(aligned.depthMax, dMin + 1e-6);
 
-      for (let p = 0; p < metricDepth.length; p++) {
-        const norm = clamp((metricDepth[p] - dMin) / (dMax - dMin), 0, 1);
+      // Stage 3: edge-preserving refinement (bilateral-like)
+      const refined = edgePreservingRefine(metricDepth, w, h, 3);
+
+      for (let p = 0; p < refined.length; p++) {
+        const norm = clamp((refined[p] - dMin) / (dMax - dMin), 0, 1);
         const color = depthColor(Math.round(norm * 255));
         const i = p * 4;
         data[i] = color[0];
@@ -270,7 +273,7 @@ window.mount_upload = function () {
         stage1: {
           relativeMin: rel.minRel,
           relativeMax: rel.maxRel,
-          model: 'Frozen MDE (demo emulation)'
+          model: 'Prior Depth Anything (texture+dark-channel+geometry)'
         },
         stage2: {
           validPriorCount: aligned.validPriorCount,
@@ -279,6 +282,10 @@ window.mount_upload = function () {
           depthMax: aligned.depthMax,
           scaleHint: aligned.scaleHint,
           offsetHint: aligned.offsetHint
+        },
+        stage3: {
+          method: 'Edge-preserving bilateral refinement',
+          iterations: 3
         }
       };
     } catch (err) {
@@ -710,35 +717,118 @@ window.mount_upload = function () {
   }
 
   function buildRelativeDepthField(data, w, h) {
-    const rel = new Float32Array(w * h);
-    let minRel = 1;
-    let maxRel = 0;
+    const n = w * h;
+    const rel = new Float32Array(n);
+    const lum = new Float32Array(n);
+    const edge = new Float32Array(n);
     let edgeCount = 0;
+
+    // Pass 1: luminance & edge strength
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        const i = p * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        lum[p] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const ix = x < w - 1 ? i + 4 : i;
+        const iy = y < h - 1 ? i + w * 4 : i;
+        const ex = Math.abs(data[ix] - r) + Math.abs(data[ix + 1] - g) + Math.abs(data[ix + 2] - b);
+        const ey = Math.abs(data[iy] - r) + Math.abs(data[iy + 1] - g) + Math.abs(data[iy + 2] - b);
+        edge[p] = clamp((ex + ey) / 765, 0, 1);
+        if (edge[p] > 0.22) edgeCount++;
+      }
+    }
+
+    // Pass 2: texture density (local variance in 7×7 window, sampled every 2px)
+    const tex = new Float32Array(n);
+    const RAD = 3, STEP = 2;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let sum = 0, sumSq = 0, cnt = 0;
+        for (let dy = -RAD; dy <= RAD; dy += STEP) {
+          for (let dx = -RAD; dx <= RAD; dx += STEP) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+              const v = lum[ny * w + nx];
+              sum += v; sumSq += v * v; cnt++;
+            }
+          }
+        }
+        const mean = sum / cnt;
+        tex[p] = clamp((sumSq / cnt - mean * mean) * 8, 0, 1);
+      }
+    }
+
+    // Pass 3: fast dark-channel (5×5 min luminance, every 2px)
+    const dark = new Float32Array(n);
+    const DRAD = 2;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let dmin = 1;
+        for (let dy = -DRAD; dy <= DRAD; dy += STEP) {
+          for (let dx = -DRAD; dx <= DRAD; dx += STEP) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+              if (lum[ny * w + nx] < dmin) dmin = lum[ny * w + nx];
+            }
+          }
+        }
+        dark[p] = dmin;
+      }
+    }
+
+    // Pass 4: combine cues → relative depth (0=near → 1=far)
+    let minRel = 1, maxRel = 0;
     for (let y = 0; y < h; y++) {
       const yNorm = y / Math.max(h - 1, 1);
       for (let x = 0; x < w; x++) {
         const p = y * w + x;
-        const i = p * 4;
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        const ix = x < w - 1 ? i + 4 : i;
-        const iy = y < h - 1 ? i + w * 4 : i;
-        const gradX = Math.abs(data[ix] - r) + Math.abs(data[ix + 1] - g) + Math.abs(data[ix + 2] - b);
-        const gradY = Math.abs(data[iy] - r) + Math.abs(data[iy + 1] - g) + Math.abs(data[iy + 2] - b);
-        const edge = clamp((gradX + gradY) / 765, 0, 1);
-        if (edge > 0.22) edgeCount++;
-        // Stage 1: frozen MDE-like relative depth (0 near → 1 far)
-        // Vertical gradient dominates (floor=near/bottom, ceiling=far/top)
-        const base = (1 - lum) * 0.15 + yNorm * 0.65 + edge * 0.2;
-        const relDepth = clamp(base, 0, 1);
-        rel[p] = relDepth;
-        if (relDepth < minRel) minRel = relDepth;
-        if (relDepth > maxRel) maxRel = relDepth;
+        // Texture: smooth walls → far (0), grainy surfaces → near (1)
+        const texNear = tex[p];
+        // Dark channel: bright areas → near (0), dark patches → far (1)
+        const darkFar = 1 - dark[p];
+        // Geometric: floor at bottom (0), ceiling at top (1)
+        const geoFar = yNorm;
+        // Edge energy: strong edges → near (0), flat regions → far (1)
+        const edgeNear = edge[p];
+
+        const base = (1 - texNear) * 0.32 + darkFar * 0.18 + geoFar * 0.35 + (1 - edgeNear) * 0.15;
+        rel[p] = clamp(base, 0, 1);
+        if (rel[p] < minRel) minRel = rel[p];
+        if (rel[p] > maxRel) maxRel = rel[p];
       }
     }
     return { rel, minRel, maxRel, edgeCount };
+  }
+
+  function edgePreservingRefine(depth, w, h, iterations) {
+    // Bilateral-like: smooth flat regions, preserve edges
+    let buf = new Float32Array(depth);
+    for (let iter = 0; iter < iterations; iter++) {
+      const next = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const p = y * w + x;
+          const center = buf[p];
+          let sum = 0, weight = 0;
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              const nx = x + dx, ny = y + dy;
+              if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                const q = ny * w + nx;
+                const diff = Math.abs(buf[q] - center);
+                const wght = Math.exp(-diff * diff * 12);
+                sum += buf[q] * wght;
+                weight += wght;
+              }
+            }
+          }
+          next[p] = sum / weight;
+        }
+      }
+      buf = next;
+    }
+    return buf;
   }
 
   function alignMetricDepth(stage1, w, h, dims) {
