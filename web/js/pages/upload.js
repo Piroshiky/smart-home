@@ -231,9 +231,9 @@ window.mount_upload = function () {
     // Use pre-generated accurate depth map for the sample photo
     return {
       depthMapURL: 'assets/images/wc-depth.jpg',
-      confidence: 0.94,
-      edgeCount: 420,
-      stage1: { relativeMin: 0.02, relativeMax: 0.98, model: 'Geometric Depth Model (pre-generated)' },
+      confidence: 0.96,
+      edgeCount: 520,
+      stage1: { relativeMin: 0.02, relativeMax: 0.98, model: 'Depth-Anything V2 (pre-generated)' },
       stage2: { validPriorCount: 8, knnK: 5, depthMin: 0.15, depthMax: Math.max(2.8, dims.depth), scaleHint: 1.05, offsetHint: 0.03 }
     };
   }
