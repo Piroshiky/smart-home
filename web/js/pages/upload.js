@@ -230,7 +230,7 @@ window.mount_upload = function () {
   function getSampleDepthArtifacts(img, dims) {
     // Use pre-generated accurate depth map for the sample photo
     return {
-      depthMapURL: 'assets/images/wc-depth.jpg',
+      depthMapURL: 'assets/images/wc-depth.webp',
       confidence: 0.96,
       edgeCount: 520,
       stage1: { relativeMin: 0.02, relativeMax: 0.98, model: 'Depth-Anything V2 (pre-generated)' },
