@@ -69,7 +69,7 @@
         '<p class="quote-card__note">方案编号 ' + Utils.escapeHtml(budget.planId || '—') + ' · ' + Utils.escapeHtml(Subsidy.settingsLabel(settings)) + '</p>' +
       '</div>' +
       '<div class="quote-card quote-card--subsidy">' +
-        '<p class="quote-card__label">预计补贴（示例规则）</p>' +
+        '<p class="quote-card__label">预计补贴</p>' +
         '<p class="quote-card__amount">− ' + Utils.formatCurrency(budget.subsidyAmount) + '</p>' +
         '<p class="quote-card__note">' + Utils.escapeHtml((budget.subsidy && budget.subsidy.ruleNote) || '') + '</p>' +
       '</div>' +
@@ -79,7 +79,7 @@
         '<p class="quote-card__note">补贴以当地审核结果为准</p>' +
       '</div>';
 
-    Utils.$('#budget-basis').textContent = Subsidy.settingsLabel(settings) + ' · 示例测算';
+    Utils.$('#budget-basis').textContent = Subsidy.settingsLabel(settings) + ' · 规则测算';
 
     let zoneRows = '';
     (budget.zones || []).forEach((zone) => {
@@ -102,7 +102,7 @@
           '<tr class="total-row"><td>项目施工小计</td><td class="r"></td><td class="r">' + Utils.formatCurrency(itemSum) + '</td></tr>' +
           feeRows +
           '<tr class="total-row"><td>合计</td><td class="r"></td><td class="r">' + Utils.formatCurrency(budget.total) + '</td></tr>' +
-          '<tr class="sub-row"><td>预计补贴（示例规则）</td><td class="r"></td><td class="r">− ' + Utils.formatCurrency(budget.subsidyAmount) + '</td></tr>' +
+          '<tr class="sub-row"><td>预计补贴</td><td class="r"></td><td class="r">− ' + Utils.formatCurrency(budget.subsidyAmount) + '</td></tr>' +
           '<tr class="total-row"><td>预计自付</td><td class="r"></td><td class="r">' + Utils.formatCurrency(budget.selfPay) + '</td></tr>' +
         '</tbody>' +
       '</table>';
@@ -117,10 +117,10 @@
         '<p class="muted">当前方案估算价</p>' +
         '<div class="market-bar"><i style="width:' + userPct + '%"></i></div>' +
         '<p class="market-price">' + Utils.formatCurrency(budget.total) + '</p>' +
-        '<p class="muted">同类改造市场参考价（演示假设为方案价的 1.28 倍）</p>' +
+        '<p class="muted">同类改造市场参考价（按方案价的 1.28 倍估算）</p>' +
         '<div class="market-bar market-bar--ref"><i style="width:' + refPct + '%"></i></div>' +
         '<p class="market-price">' + Utils.formatCurrency(budget.marketAvg) + '</p>' +
-        '<p class="form-hint">参考价仅用于演示对比，不代表真实市场报价。</p>' +
+        '<p class="form-hint">参考价仅用于预算对比，不代表实际市场报价。</p>' +
       '</div>';
 
     Utils.$('#budget-payment').innerHTML = (budget.payments || []).map((p) => (

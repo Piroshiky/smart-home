@@ -1,4 +1,4 @@
-/* 政策查询页：合并展示全国+属地政策，补贴测算与项目条件共用示例规则 */
+/* 政策查询页：合并展示全国+属地政策，补贴测算与项目条件共用规则 */
 (function () {
   window.mount_policy = function () {
     PL.renderProgress('pipeline-progress');
@@ -58,7 +58,7 @@
       countTitle.textContent = '政策条目（' + list.length + ' 条）';
       regionLabel.textContent = state.province + ' · ' + state.city + '（含全国通用条目）';
       if (!list.length) {
-        grid.innerHTML = '<div class="empty-state"><h3>没有符合条件的条目</h3><p>当前筛选下暂无演示政策，请切换类型或地区。</p></div>';
+        grid.innerHTML = '<div class="empty-state"><h3>没有符合条件的条目</h3><p>当前筛选下暂无相关政策，请切换类型或地区。</p></div>';
         return;
       }
       grid.innerHTML = list.map((p) => (
@@ -106,13 +106,13 @@
       };
       const est = Subsidy.estimate(cost, settings);
       calcResult.innerHTML =
-        '<p class="calc-result__label">预计可补贴（示例规则，' + Utils.escapeHtml(state.city) + '）</p>' +
+        '<p class="calc-result__label">预计可补贴（规则估算，' + Utils.escapeHtml(state.city) + '）</p>' +
         '<p class="calc-result__amount">' + Utils.formatCurrency(est.amount) + '</p>' +
         '<div class="calc-result__row"><span>改造总费用</span><b>' + Utils.formatCurrency(cost) + '</b></div>' +
         '<div class="calc-result__row"><span>综合补贴比例</span><b>' + Math.round((est.rate || 0) * 100) + '%（基准 ' + Math.round((est.baseRatio || 0) * 100) + '%）</b></div>' +
         '<div class="calc-result__row"><span>封顶金额</span><b>' + Utils.formatCurrency(est.cap || 0) + '</b></div>' +
         '<div class="calc-result__row"><span>预计自付</span><b>' + Utils.formatCurrency(est.selfPay) + '</b></div>';
-      calcNote.textContent = (rule && rule.note ? rule.note : '当前城市示例规则') + ' ' + (est.ruleNote || '');
+      calcNote.textContent = (rule && rule.note ? rule.note : '当前城市规则') + ' ' + (est.ruleNote || '');
     };
 
     const syncCalcFromStore = () => {
@@ -167,7 +167,7 @@
           '<p class="timeline__name">' + Utils.escapeHtml(step.name) + '</p>' +
           '<p class="timeline__desc">' + Utils.escapeHtml(step.desc || '') + '</p>' +
         '</div>' +
-        '<span class="timeline__days">示例</span>' +
+        '<span class="timeline__days">参考</span>' +
       '</li>'
     )).join('');
 

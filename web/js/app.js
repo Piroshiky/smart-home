@@ -16,7 +16,31 @@ const App = {
   init() {
     document.documentElement.lang = 'zh-CN';
     this._bindMobileNav();
+    this._bindPrimaryCta();
     Router.init(this.config);
+  },
+
+  _bindPrimaryCta() {
+    const ctas = document.querySelectorAll('.navbar__cta, .mobile-nav .btn--primary');
+    ctas.forEach((cta) => {
+      if (cta.getAttribute('href') !== '#/upload') return;
+      cta.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.closeMobileNav();
+        if (location.hash === '#/upload' && Router.currentPage === 'upload') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          const zone = document.getElementById('upload-zone');
+          if (zone) zone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (window.Utils && Utils.showToast) Utils.showToast('请选择照片或使用示例开始评估');
+          return;
+        }
+        if (location.hash === '#/upload') {
+          Router.resolve();
+        } else {
+          location.hash = '#/upload';
+        }
+      });
+    });
   },
 
   _bindMobileNav() {

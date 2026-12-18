@@ -1,4 +1,4 @@
-/* 方案答疑页：基于当前流程数据的规则问答（不调用大模型） */
+/* 方案答疑页：基于当前空间评估、方案与预算数据回答用户问题 */
 (function () {
   const STORAGE_KEY = 'kuaida-chat-v1';
   let replyTimer = null;
@@ -29,7 +29,7 @@
 
   function welcomeText() {
     if (!PL.spatial) {
-      return '你好，我是规则问答助手（不调用 AI 模型）。当前还没有空间评估数据。请先到“上传与测量”页选择示例照片或上传照片，填写尺寸并开始规则评估；完成后我可以围绕问题清单、改造方案和预算回答问题。';
+      return '你好，我是方案答疑助手。当前还没有空间评估数据。请先到“上传与测量”页上传照片或使用示例照片，填写尺寸并开始评估；完成后我可以围绕问题清单、改造方案和预算回答问题。';
     }
     const dims = PL.dimensions || {};
     const count = (PL.spatial.issues || []).length;
@@ -46,13 +46,13 @@
       return '你好。我会根据当前上传与测量页的数据回答；如果还没评估，请先去上传页完成一次规则评估。';
     }
     if (has(['谢谢', '感谢', '明白', '知道了'])) {
-      return '不客气。所有结果都是规则估算或演示示例，实际改造与补贴请以现场复核和当地审核为准。';
+      return '不客气。所有结果均为规则估算，实际改造与补贴请以现场复核和当地审核为准。';
     }
     if (has(['3d', '三维', '户型', '模型', '平面图'])) {
-      return '3D 户型页使用预置的三套示例户型模板（两室一厅、两室两厅、一室一厅），用于展示平面图转 3D 的效果，与当前上传的评估数据相互独立。上传 2D 户型图只用于并排对照，不会自动生成新的三维模型。';
+      return '3D 户型页提供三套预置户型（三室两厅两卫、两室两厅一卫、一室一厅一卫），可查看平面图转 3D 的效果，与当前上传的评估数据相互独立。上传 2D 户型图只用于并排对照，不会自动生成新的三维模型。';
     }
     if (has(['照片', '识别', 'ai', '深度', '图像', '真实'])) {
-      return '当前版本不调用真实 AI 或深度估计模型。照片只用于计算明暗与边缘特征的示意图；房间类型、尺寸、面积由你填写，问题项由通行宽度、高差、净空、照度等规则公式生成，属于校赛演示。';
+      return '系统根据房间尺寸与照片的明暗、边缘特征进行规则评估；房间类型、尺寸、面积由你填写，问题项依据通行宽度、高差、净空、照度等规则生成。具体改造方案请以现场复核为准。';
     }
     if (has(['数据', '隐私', '服务器', '上传', '保存', '清除', 'localstorage'])) {
       return '不会上传服务器。照片、尺寸、问题、方案和预算只保存在当前浏览器的 localStorage 中；在上传页可以一键清空流程数据，在政策页可以重置对话。';
@@ -61,19 +61,19 @@
     if (!plan) {
       if (has(['补贴', '政策', '申请', '条件', '年龄'])) {
         const rule = Subsidy.getRule(PL.settings.city);
-        return '当前还没有空间评估，但可以先看条件估算：' + Subsidy.settingsLabel(PL.settings) + '，所属城市示例规则为 ' + ((rule && rule.note) || '—') + ' 可以在“政策查询”页按总费用计算补贴。';
+        return '当前还没有空间评估，但可以先看条件估算：' + Subsidy.settingsLabel(PL.settings) + '，所属城市规则为 ' + ((rule && rule.note) || '—') + ' 可以在“政策查询”页按总费用计算补贴。';
       }
-      return '当前还没有空间评估数据。请先到“上传与测量”页选择示例照片或上传照片，填写房间宽、深、层高并点击“开始规则评估”，之后我才能结合问题清单、方案和预算回答。';
+      return '当前还没有空间评估数据。请先到“上传与测量”页上传照片或使用示例照片，填写房间宽、深、层高并点击“开始规则评估”，之后我才能结合问题清单、方案和预算回答。';
     }
 
     const budget = PL.budget || Rules.buildBudget(plan);
     const settings = plan.settings || PL.settings;
 
     if (has(['补贴', '政策', '申请', '比例', '条件', '年龄'])) {
-      return '按当前条件（' + Subsidy.settingsLabel(settings) + '）的示例规则，总费用 ' + Utils.formatCurrency(budget.total) + ' 预计补贴 ' + Utils.formatCurrency(budget.subsidyAmount) + '，预计自付 ' + Utils.formatCurrency(budget.selfPay) + '。' + ((budget.subsidy && budget.subsidy.ruleNote) || '') + ' 政策页可以查看演示条目与更多地区规则，实际以当地审核为准。';
+      return '按当前条件（' + Subsidy.settingsLabel(settings) + '）的规则，总费用 ' + Utils.formatCurrency(budget.total) + ' 预计补贴 ' + Utils.formatCurrency(budget.subsidyAmount) + '，预计自付 ' + Utils.formatCurrency(budget.selfPay) + '。' + ((budget.subsidy && budget.subsidy.ruleNote) || '') + ' 政策页可以查看政策条目与更多地区规则，实际以当地审核为准。';
     }
     if (has(['预算', '报价', '费用', '钱', '自付', '付款', '总价', '多少'])) {
-      return '当前方案总费用 ' + Utils.formatCurrency(budget.total) + '，其中项目施工（含材料）' + Utils.formatCurrency(plan.itemsTotal) + '、人工费 ' + Utils.formatCurrency(plan.laborCost) + '、设计服务费 ' + Utils.formatCurrency(plan.designCost) + '、项目管理费 ' + Utils.formatCurrency(plan.managementCost) + '、预备费 ' + Utils.formatCurrency(plan.otherCost) + '。按示例规则预计补贴 ' + Utils.formatCurrency(budget.subsidyAmount) + '，预计自付 ' + Utils.formatCurrency(budget.selfPay) + '。可在“预算报价”页查看明细与付款节点。';
+      return '当前方案总费用 ' + Utils.formatCurrency(budget.total) + '，其中项目施工（含材料）' + Utils.formatCurrency(plan.itemsTotal) + '、人工费 ' + Utils.formatCurrency(plan.laborCost) + '、设计服务费 ' + Utils.formatCurrency(plan.designCost) + '、项目管理费 ' + Utils.formatCurrency(plan.managementCost) + '、预备费 ' + Utils.formatCurrency(plan.otherCost) + '。按规则预计补贴 ' + Utils.formatCurrency(budget.subsidyAmount) + '，预计自付 ' + Utils.formatCurrency(budget.selfPay) + '。可在“预算报价”页查看明细与付款节点。';
     }
     if (has(['先改', '优先', '顺序', '先做', '哪一项', '从哪'])) {
       const sorted = plan.issues.slice().sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.severity] - { high: 0, medium: 1, low: 2 }[b.severity]));
@@ -86,7 +86,7 @@
     }
     if (has(['方案', '改造', '怎么改', '建议', '清单', '做什么'])) {
       const zones = plan.zones.map((z) => z.name + '：' + z.items.map((it) => it.title).join('、') + '（小计 ' + Utils.formatCurrency(z.subtotal) + '）').join('\n');
-      return '当前改造方案按区域汇总：\n' + zones + '\n共计 ' + Utils.formatCurrency(plan.totalCost) + '，施工周期约 ' + plan.timeline.reduce((s, t) => s + t.days, 0) + ' 天（示例工期）。可在“改造方案”页查看完整清单并导出摘要。';
+      return '当前改造方案按区域汇总：\n' + zones + '\n共计 ' + Utils.formatCurrency(plan.totalCost) + '，施工周期约 ' + plan.timeline.reduce((s, t) => s + t.days, 0) + ' 天（参考工期）。可在“改造方案”页查看完整清单并导出摘要。';
     }
 
     const issueKeywords = ['扶手', '门槛', '高差', '过道', '照明', '灯光', '净空', '承重', '墙体', '防滑', '淋浴'];
@@ -94,7 +94,7 @@
     if (hit) {
       const matched = plan.issues.filter((it) => (it.title + it.fixName + (it.spec || '') + (it.area || '')).indexOf(hit) >= 0);
       if (matched.length) {
-        return matched.map((it) => '[' + (it.severityLabel || it.severity) + '] ' + it.title + '（' + it.area + '）：实测/估算 ' + (it.measured || '—') + '，参考标准 ' + (it.standard || '—') + '。建议改造：' + it.fixName + '，示例费用 ' + Utils.formatCurrency(it.estimatedCost) + '。' + (it.spec || '')).join('\n');
+        return matched.map((it) => '[' + (it.severityLabel || it.severity) + '] ' + it.title + '（' + it.area + '）：实测/估算 ' + (it.measured || '—') + '，参考标准 ' + (it.standard || '—') + '。建议改造：' + it.fixName + '，参考费用 ' + Utils.formatCurrency(it.estimatedCost) + '。' + (it.spec || '')).join('\n');
       }
       return '当前规则评估的问题清单里没有直接匹配“' + hit + '”的项目；可以问我“主要问题有哪些”查看全部提示。';
     }
@@ -122,7 +122,7 @@
     const plan = PL.plan;
     const spatial = PL.spatial;
     const rows = [];
-    rows.push(['评估状态', spatial ? '已完成（规则估算）' : '尚未评估']);
+    rows.push(['评估状态', spatial ? '已完成（规则评估）' : '尚未评估']);
     if (spatial) {
       rows.push(['房间尺寸', (PL.dimensions.width || '—') + ' × ' + (PL.dimensions.depth || '—') + ' m']);
       rows.push(['使用面积', (spatial.area != null ? spatial.area + ' m²' : '—')]);

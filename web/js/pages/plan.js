@@ -139,7 +139,7 @@
     ].map((row) => '<div><dt>' + Utils.escapeHtml(row[0]) + '</dt><dd>' + Utils.escapeHtml(row[1]) + '</dd></div>').join('');
 
     Utils.$('#plan-room-note').textContent = (PL.photo && PL.photo.source === 'sample')
-      ? '当前改造区域为卫生间示例，按问题所在区域示意'
+      ? '当前改造区域为当前房间，按问题所在区域示意'
       : '当前改造区域依据所填尺寸与规则评估结果示意';
     renderDiagram(Utils.$('#plan-diagram'), plan);
 
@@ -187,7 +187,7 @@
 
     renderDonut(Utils.$('#plan-cost-chart'), plan.breakdown || [], plan.totalCost || 0);
 
-    Utils.$('#plan-subsidy-basis').textContent = Subsidy.settingsLabel(plan.settings) + ' · 示例估算';
+    Utils.$('#plan-subsidy-basis').textContent = Subsidy.settingsLabel(plan.settings) + ' · 规则估算';
     const costRows = [
       ['项目施工（含材料）', plan.itemsTotal],
       ['人工费', plan.laborCost],
@@ -198,12 +198,12 @@
     Utils.$('#plan-cost-summary').innerHTML =
       costRows +
       '<div class="cost-row cost-row--total"><span>改造总费用</span><span>' + Utils.formatCurrency(plan.totalCost || 0) + '</span></div>' +
-      '<div class="cost-row cost-row--subsidy"><span>预计补贴（示例规则）</span><span>− ' + Utils.formatCurrency(plan.subsidyEstimate || 0) + '</span></div>' +
+      '<div class="cost-row cost-row--subsidy"><span>预计补贴</span><span>− ' + Utils.formatCurrency(plan.subsidyEstimate || 0) + '</span></div>' +
       '<div class="cost-row cost-row--selfpay"><span>预计自付</span><span>' + Utils.formatCurrency(plan.selfPay || 0) + '</span></div>' +
-      '<p class="form-hint">' + Utils.escapeHtml((plan.subsidy && plan.subsidy.ruleNote) || '补贴按示例规则估算，以当地审核为准。') + '</p>';
+      '<p class="form-hint">' + Utils.escapeHtml((plan.subsidy && plan.subsidy.ruleNote) || '补贴按规则估算，以当地审核为准。') + '</p>';
 
     const totalDays = (plan.timeline || []).reduce((s, t) => s + (t.days || 0), 0);
-    Utils.$('#plan-timeline-note').textContent = '共约 ' + totalDays + ' 天（示例工期）';
+    Utils.$('#plan-timeline-note').textContent = '共约 ' + totalDays + ' 天（参考工期）';
     Utils.$('#plan-timeline').innerHTML = (plan.timeline || []).map((t) => (
       '<li>' +
         '<div>' +

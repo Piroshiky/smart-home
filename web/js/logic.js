@@ -1,6 +1,6 @@
 /* ============================================================
    规则引擎：空间评估 / 改造方案 / 预算 / 补贴估算 / 导出
-   全部为确定性规则与示例数据，不接入真实 AI 或后端。
+   依据房间尺寸与图像特征进行规则测算。
    ============================================================ */
 (function () {
   const SEVERITY = { high: '高风险', medium: '中风险', low: '低风险' };
@@ -95,7 +95,7 @@
       estimatedCost: o.estimatedCost,
       fixName: o.fixName,
       spec: o.spec,
-      ref: o.ref || '示例规则'
+      ref: o.ref || '参考规则'
     };
   }
 
@@ -122,7 +122,7 @@
         measured: metrics.corridorWidth.toFixed(2) + ' m', standard: '≥ 1.20 m',
         estimatedCost: 3200, fixName: '过道拓宽改造',
         spec: '调整可拆隔断或门洞位置，保证主要通行净宽不小于 1.20 m，方便助行器与轮椅通过。',
-        ref: 'GB/T 43155—2023（适老化通行净宽示例）'
+        ref: 'GB/T 43155—2023（适老化通行净宽）'
       }));
     }
 
@@ -133,7 +133,7 @@
         measured: metrics.thresholdHeight + ' mm', standard: '≤ 15 mm',
         estimatedCost: 1500, fixName: '门槛去除与坡道处理',
         spec: '去除或降低门槛高差，必要时设置缓坡，过渡处保证助行器与轮椅平稳通过。',
-        ref: 'MZ/T 218—2024（示例条目）'
+        ref: 'MZ/T 218—2024'
       }));
     }
 
@@ -144,7 +144,7 @@
         measured: metrics.bathroomClearance.toFixed(2) + ' m', standard: '≥ 1.15 m',
         estimatedCost: 8200, fixName: '卫生间无障碍改造',
         spec: '调整洁具与隔断布局，保证转身/轮椅回转空间，并做干湿分区与防滑处理。',
-        ref: 'GB/T 43155—2023（卫浴净空示例）'
+        ref: 'GB/T 43155—2023（卫浴净空）'
       }));
     }
 
@@ -154,7 +154,7 @@
       measured: '未设置', standard: '建议设置连续扶手',
       estimatedCost: 1800, fixName: '安全扶手安装',
       spec: '马桶旁与淋浴区设置连续扶手，安装高度约 700–750 mm，承重不低于 1000 N。',
-      ref: 'MZ/T 218—2024（示例条目）'
+        ref: 'MZ/T 218—2024'
     }));
 
     if (metrics.wallBearingCondition === '需现场复核') {
@@ -163,7 +163,7 @@
         severity: 'high', measured: '待复核', standard: '先鉴定后施工',
         estimatedCost: 2600, fixName: '墙体复核与扶手加固',
         spec: '由专业人员进行结构复核；承重墙不得开槽削弱，扶手固定点应做加固处理。',
-        ref: '示例结构安全规则'
+        ref: '结构安全参考规则'
       }));
     }
 
@@ -174,7 +174,7 @@
         measured: metrics.furnitureClearance.toFixed(2) + ' m', standard: '≥ 0.90 m',
         estimatedCost: 1000, fixName: '家具布局调整',
         spec: '调整家具摆位与开门方向，保持主要通道净宽不小于 0.90 m。',
-        ref: '示例通行净宽规则'
+        ref: '通行净宽参考规则'
       }));
     }
 
@@ -185,7 +185,7 @@
         measured: metrics.avgBrightness + ' lx（图像明暗估算）', standard: '活动区 ≥ 100 lx',
         estimatedCost: 1200, fixName: '照明改善',
         spec: '增加感应夜灯与操作区局部照明，活动区和夜间通行路径照度不低于 100 lx。',
-        ref: '示例照明规则'
+        ref: '照明参考规则'
       }));
     }
 
@@ -217,7 +217,7 @@
       const scopeFactor = SCOPE_FACTOR[s.scope] != null ? SCOPE_FACTOR[s.scope] : 1.0;
       const raw = total * baseRatio * houseFactor * scopeFactor;
       const amount = Math.round(Math.min(raw, rule.cap || 0, total));
-      const regionLabel = rule.province === '全国' ? '全国示例规则' : (rule.province + ' · ' + (s.city || ''));
+      const regionLabel = rule.province === '全国' ? '全国参考规则' : (rule.province + ' · ' + (s.city || ''));
       return {
         eligible: amount > 0,
         amount: amount,
@@ -399,7 +399,7 @@
         brightnessRaw: PL.spatial.brightnessRaw
       } : null;
       return {
-        app: '快搭 · 居家适老化改造（校赛演示原型）',
+        app: '快搭 · 居家适老化改造',
         exportedAt: new Date().toISOString(),
         settings: PL.settings,
         photo: photo,
@@ -441,10 +441,10 @@
       lines.push('');
       lines.push('费用汇总：项目施工 ' + Utils.formatCurrency(p.itemsTotal) + '，人工费 ' + Utils.formatCurrency(p.laborCost) + '，设计费 ' + Utils.formatCurrency(p.designCost) + '，管理费 ' + Utils.formatCurrency(p.managementCost) + '，预备费 ' + Utils.formatCurrency(p.otherCost));
       lines.push('总费用：' + Utils.formatCurrency(b.total));
-      lines.push('示例补贴：' + Utils.formatCurrency(b.subsidyAmount) + '（' + b.subsidy.ruleNote + '）');
+      lines.push('预计补贴：' + Utils.formatCurrency(b.subsidyAmount) + '（' + b.subsidy.ruleNote + '）');
       lines.push('预计自付：' + Utils.formatCurrency(b.selfPay));
       lines.push('');
-      lines.push('说明：本方案为校赛演示原型输出，价格、补贴与政策均为示例数据。');
+      lines.push('说明：本方案基于规则测算生成，价格、补贴与政策请以当地主管部门及现场复核为准。');
       return lines.join('\n');
     },
     copySummary() {
