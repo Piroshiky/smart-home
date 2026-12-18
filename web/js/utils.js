@@ -1,165 +1,136 @@
-/* === DOM Helpers === */
-const $ = (selector, parent = document) => parent.querySelector(selector);
-const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
+/* ============================================================
+   快搭 · 通用工具
+   ============================================================ */
+(function () {
+  const Utils = {};
 
-/* === Create element with attributes and children === */
-function createEl(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [key, val] of Object.entries(attrs)) {
-    if (key === 'className') el.className = val;
-    else if (key === 'innerHTML') el.innerHTML = val;
-    else if (key === 'textContent') el.textContent = val;
-    else if (key.startsWith('on')) el.addEventListener(key.slice(2).toLowerCase(), val);
-    else if (key === 'style' && typeof val === 'object') Object.assign(el.style, val);
-    else el.setAttribute(key, val);
-  }
-  children.forEach(child => {
-    if (typeof child === 'string') el.appendChild(document.createTextNode(child));
-    else if (child instanceof Node) el.appendChild(child);
-  });
-  return el;
-}
-
-/* === Show modal === */
-function showModal(title, contentHtml, options = {}) {
-  const { closable = true } = options;
-  const overlay = createEl('div', { className: 'modal-overlay' });
-  const modal = createEl('div', { className: 'modal' });
-
-  const header = createEl('div', { className: 'modal__header' },
-    createEl('h3', { className: 'modal__title', textContent: title }),
-    closable ? createEl('button', { className: 'modal__close', innerHTML: '&times;', onClick: () => close() }) : ''
-  );
-  const body = createEl('div', { className: 'modal__body', innerHTML: contentHtml });
-
-  modal.appendChild(header);
-  modal.appendChild(body);
-  overlay.appendChild(modal);
-  document.body.appendChild(overlay);
-  document.body.style.overflow = 'hidden';
-
-  function close() {
-    overlay.style.opacity = '0';
-    overlay.style.transition = 'opacity 0.2s ease';
-    setTimeout(() => {
-      overlay.remove();
-      document.body.style.overflow = '';
-    }, 200);
-  }
-
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay && closable) close();
-  });
-
-  document.addEventListener('keydown', function escHandler(e) {
-    if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); }
-  });
-
-  return { close };
-}
-
-/* === Show toast === */
-function showToast(message, type = 'info', duration = 3000) {
-  let container = $('.toast-container');
-  if (!container) {
-    container = createEl('div', { className: 'toast-container' });
-    document.body.appendChild(container);
-  }
-
-  const icons = { success: '✓', error: '✕', info: 'ℹ' };
-  const toast = createEl('div', { className: `toast toast--${type}` },
-    createEl('span', { className: 'toast__icon', textContent: icons[type] || icons.info }),
-    createEl('span', { textContent: message })
-  );
-
-  container.appendChild(toast);
-
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(100px)';
-    toast.style.transition = 'all 0.3s ease';
-    setTimeout(() => toast.remove(), 300);
-  }, duration);
-}
-
-/* === Format currency (CNY) === */
-function formatCurrency(amount) {
-  return '¥' + amount.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
-
-/* === Format date === */
-function formatDate(dateStr) {
-  const d = new Date(dateStr);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
-
-/* === Debounce === */
-function debounce(fn, delay = 300) {
-  let timer;
-  return function (...args) {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn.apply(this, args), delay);
+  Utils.$ = function (selector, root) {
+    return (root || document).querySelector(selector);
   };
-}
+  Utils.$$ = function (selector, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+  };
+  Utils.escapeHtml = function (value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  };
+  Utils.formatCurrency = function (value) {
+    const n = Number(value) || 0;
+    return '¥' + Math.round(n).toLocaleString('zh-CN');
+  };
+  Utils.formatNumber = function (value, digits) {
+    const n = Number(value) || 0;
+    return n.toLocaleString('zh-CN', { maximumFractionDigits: digits == null ? 2 : digits });
+  };
+  Utils.formatDate = function (value) {
+    const d = value ? new Date(value) : new Date();
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  };
+  Utils.debounce = function (fn, wait) {
+    let timer = null;
+    return function () {
+      const args = arguments;
+      const ctx = this;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fn.apply(ctx, args); }, wait || 150);
+    };
+  };
 
-/* === Insert page HTML into main content === */
-function renderPageHTML(html) {
-  const main = $('.main-content');
-  if (!main) return;
-  main.innerHTML = html;
-  // Scroll to top
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}
-
-/* === Load external script dynamically === */
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    // Avoid duplicate loading
-    if (document.querySelector(`script[src="${src}"]`)) {
-      resolve();
-      return;
+  Utils.showToast = function (message, ms) {
+    let el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
     }
-    const script = document.createElement('script');
-    script.src = src;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error(`Failed to load script: ${src}`));
-    document.head.appendChild(script);
-  });
-}
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(Utils._toastTimer);
+    Utils._toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2400);
+  };
 
-/* === IntersectionObserver helper === */
-function observeReveal(selector = '.reveal') {
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('visible');
-        observer.unobserve(entry.target);
+  let currentModal = null;
+  Utils.closeModal = function () {
+    if (currentModal) {
+      document.removeEventListener('keydown', currentModal.onKey);
+      if (currentModal.overlay.parentNode) currentModal.overlay.parentNode.removeChild(currentModal.overlay);
+      document.body.classList.remove('no-scroll');
+      const restore = currentModal.restoreFocus;
+      currentModal = null;
+      if (restore && typeof restore.focus === 'function') restore.focus();
+    }
+  };
+  Utils.openModal = function (title, html) {
+    Utils.closeModal();
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML =
+      '<div class="modal" role="dialog" aria-modal="true" aria-label="' + Utils.escapeHtml(title) + '">' +
+        '<div class="modal__head">' +
+          '<h3>' + Utils.escapeHtml(title) + '</h3>' +
+          '<button type="button" class="modal__close" aria-label="关闭">×</button>' +
+        '</div>' +
+        '<div class="modal__body">' + html + '</div>' +
+      '</div>';
+    const onKey = function (e) {
+      if (e.key === 'Escape') Utils.closeModal();
+    };
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay || e.target.closest('.modal__close')) Utils.closeModal();
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    document.body.classList.add('no-scroll');
+    currentModal = { overlay: overlay, onKey: onKey, restoreFocus: document.activeElement };
+    const closeBtn = overlay.querySelector('.modal__close');
+    if (closeBtn) closeBtn.focus();
+    return overlay;
+  };
+
+  Utils.downloadBlob = function (filename, content, type) {
+    const blob = new Blob([content], { type: type || 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  };
+
+  Utils.copyText = function (text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        ok ? resolve() : reject(new Error('copy failed'));
+      } catch (err) {
+        reject(err);
       }
     });
-  }, { threshold: 0.15, rootMargin: '0px 0px -30px 0px' });
+  };
 
-  $$(selector).forEach(el => observer.observe(el));
-  return observer;
-}
+  Utils.severityLabel = { high: '高风险', medium: '中风险', low: '低风险' };
+  Utils.severityClass = { high: 'high', medium: 'medium', low: 'low' };
 
-/* === Animated counter === */
-function animateCounter(el, target, duration = 2000) {
-  const start = 0;
-  const startTime = performance.now();
-
-  function update(now) {
-    const elapsed = now - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    // Ease-out curve
-    const eased = 1 - Math.pow(1 - progress, 3);
-    const current = Math.round(start + (target - start) * eased);
-    el.textContent = current.toLocaleString('zh-CN');
-    if (progress < 1) {
-      requestAnimationFrame(update);
-    } else {
-      el.textContent = target.toLocaleString('zh-CN');
-    }
-  }
-
-  requestAnimationFrame(update);
-}
+  window.Utils = Utils;
+  window.$ = Utils.$;
+  window.$$ = Utils.$$;
+  window.escapeHtml = Utils.escapeHtml;
+  window.showToast = Utils.showToast;
+})();

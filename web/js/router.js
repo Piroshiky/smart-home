@@ -1,103 +1,108 @@
-/* === Hash-based SPA Router === */
+/* ============================================================
+   Hash 路由：模板渲染 + 页面脚本懒加载 + 生命周期
+   ============================================================ */
 const Router = {
-  currentPage: null,
   routes: {},
-  pageScripts: {},
-  _listening: false,
+  currentPage: null,
+  _token: 0,
+  _scriptCache: new Map(),
 
-  /* Register a route */
-  register(hash, config) {
-    this.routes[hash] = config;
-    if (config.script) {
-      this.pageScripts[hash] = config.script;
-    }
+  init(routes) {
+    this.routes = routes;
+    window.addEventListener('hashchange', () => this.resolve());
+    this.resolve();
   },
 
-  /* Navigate to a hash */
-  navigate(hash) {
-    window.location.hash = hash;
+  _parse() {
+    const raw = (location.hash || '#/home').replace(/^#\/?/, '').split('?')[0];
+    const name = raw || 'home';
+    return Object.prototype.hasOwnProperty.call(this.routes, name) ? name : 'home';
   },
 
-  /* Start listening for hash changes */
-  start() {
-    if (this._listening) return;
-    this._listening = true;
-    window.addEventListener('hashchange', () => this._resolve());
-    window.addEventListener('DOMContentLoaded', () => this._resolve());
-    // Fire once immediately
-    if (document.readyState === 'complete' || document.readyState === 'interactive') {
-      this._resolve();
+  async resolve() {
+    const name = this._parse();
+    if (!Object.prototype.hasOwnProperty.call(this.routes, name)) {
+      location.replace('#/home');
+      return;
     }
+    if (name === this.currentPage) {
+      this._syncNav(name, this.routes[name].title);
+      this._closeMobileNav();
+      return;
+    }
+
+    const token = ++this._token;
+    const prev = this.currentPage;
+    if (prev && typeof window['unmount_' + prev] === 'function') {
+      try { window['unmount_' + prev](); } catch (err) { console.error('[router] unmount failed:', err); }
+    }
+
+    const config = this.routes[name];
+    const tpl = document.getElementById('page-' + name);
+    const main = document.getElementById('main-content');
+    if (!tpl || !main) return;
+
+    main.innerHTML = '';
+    main.appendChild(tpl.content.cloneNode(true));
+    this.currentPage = name;
+    document.body.dataset.page = name;
+    this._syncNav(name, config.title);
+    this._closeMobileNav();
+
+    try {
+      await this._loadScript(config.script);
+    } catch (err) {
+      console.error('[router] script load failed:', err);
+      if (token === this._token) showToast('页面资源加载失败，请刷新重试');
+      return;
+    }
+    if (token !== this._token) return;
+
+    const mount = window['mount_' + name];
+    if (typeof mount === 'function') {
+      try {
+        mount();
+      } catch (err) {
+        console.error('[router] mount failed:', err);
+        showToast('页面初始化失败，请刷新重试');
+      }
+    }
+    const page = main.firstElementChild;
+    if (page) page.classList.add('page-enter');
+    window.scrollTo(0, 0);
   },
 
-  /* Resolve current hash and render the matching page */
-  async _resolve() {
-    const hash = window.location.hash.replace(/^#\/?/, '') || 'home';
-    const config = this.routes[hash] || this.routes['home'];
-    const pageName = config.name || hash;
-
-    // Don't re-render the same page
-    if (this.currentPage === pageName) return;
-
-    // 1. Unmount current page
-    if (this.currentPage && typeof window[`unmount_${this.currentPage}`] === 'function') {
-      window[`unmount_${this.currentPage}`]();
-    }
-
-    // 2. Update active nav link
-    $$('.navbar__link').forEach(link => {
-      const linkHash = link.getAttribute('href').replace(/^#\/?/, '');
-      link.classList.toggle('active', linkHash === hash);
+  _loadScript(src) {
+    if (!src) return Promise.resolve();
+    if (this._scriptCache.has(src)) return this._scriptCache.get(src);
+    const p = new Promise((resolve, reject) => {
+      if (document.querySelector('script[data-page-script="' + src + '"]')) {
+        resolve();
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.dataset.pageScript = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('Failed to load ' + src));
+      document.body.appendChild(s);
     });
-
-    // 3. Render the page HTML from the template
-    const main = $('.main-content');
-    const template = document.getElementById(`page-${pageName}`);
-    if (template) {
-      // Transition: fade out current content
-      if (main.children.length > 0) {
-        main.style.opacity = '0';
-        main.style.transform = 'translateY(10px)';
-        main.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
-        await new Promise(r => setTimeout(r, 250));
-      }
-
-      // Clone template content
-      main.innerHTML = '';
-      const content = template.content.cloneNode(true);
-      main.appendChild(content);
-
-      // Fade in
-      main.style.opacity = '1';
-      main.style.transform = 'translateY(0)';
-
-      this.currentPage = pageName;
-      document.title = config.title || 'AI适老化改造系统';
-
-      // 4. Load page-specific JS (lazy)
-      if (config.script && !window[`mounted_${pageName}`]) {
-        await this._loadPageScript(pageName, config.script);
-      }
-
-      // 5. Mount new page
-      if (typeof window[`mount_${pageName}`] === 'function') {
-        window[`mount_${pageName}`]();
-      }
-      window[`mounted_${pageName}`] = true;
-    }
+    this._scriptCache.set(src, p);
+    return p;
   },
 
-  /* Lazy-load a page-specific script */
-  async _loadPageScript(pageName, scriptPath) {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = scriptPath;
-      script.onload = resolve;
-      script.onerror = () => {
-        console.warn(`Failed to load script for ${pageName}: ${scriptPath}`);
-        resolve(); // Don't block navigation on script failure
-      };
-      document.body.appendChild(script);
+  _syncNav(name, title) {
+    document.title = title + ' · 快搭';
+    if (title) document.title = title + ' · 快搭居家适老化改造';
+    document.querySelectorAll('[data-route]').forEach((a) => {
+      const active = a.dataset.route === name;
+      a.classList.toggle('active', active);
+      if (active) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
     });
+  },
+
+  _closeMobileNav() {
+    if (window.App && typeof window.App.closeMobileNav === 'function') window.App.closeMobileNav();
   }
 };

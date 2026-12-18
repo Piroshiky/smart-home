@@ -1,1002 +1,443 @@
-/* === Upload & Measurement Page JS ===
- * Frontend-only demo pipeline:
- * photo -> canvas depth map -> metric alignment -> key accessibility data. */
+/* 上传与测量页：文件校验、规则评估、滑块对比 */
+(function () {
+  let cleanupFns = [];
+  let runToken = 0;
 
-window.mount_upload = function () {
-  const MD = window.MockData;
-  const PL = window.Pipeline;
-  let sourceImage = null;
-  let lastAnalysis = null;
-  let sampleDepthCache = null;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  const uploadInner     = document.getElementById('upload-inner');
-  const uploadInput     = document.getElementById('upload-input');
-  const uploadPreview   = document.getElementById('upload-preview');
-  const previewImg      = document.getElementById('preview-img');
-  const previewName     = document.getElementById('preview-name');
-  const previewSize     = document.getElementById('preview-size');
-  const useSampleBtn    = document.getElementById('use-sample');
-  const resetBtn        = document.getElementById('upload-reset');
-  const processingPanel = document.getElementById('processing-panel');
-  const resultsPanel    = document.getElementById('results-panel');
-  const stepperSteps    = document.querySelectorAll('#upload-stepper .stepper__step');
+  function mountUpload() {
+    const $ = Utils.$;
+    const $$ = Utils.$$;
+    cleanupFns = [];
 
-  PL.renderProgress('pipeline-progress');
-  PL.goTo(0);
-  hydrateExistingResult();
+    const els = {
+      zone: $('#upload-zone'),
+      input: $('#upload-input'),
+      useSample: $('#use-sample'),
+      preview: $('#upload-preview'),
+      previewImg: $('#upload-preview-img'),
+      fileName: $('#upload-file-name'),
+      uploadClear: $('#upload-clear'),
+      error: $('#upload-error'),
+      resetBtn: $('#upload-reset'),
+      startBtn: $('#start-analysis'),
+      hint: $('#analysis-hint'),
+      processing: $('#processing-panel'),
+      procBar: $('#proc-bar'),
+      procStatus: $('#proc-status'),
+      procDetail: $('#proc-detail'),
+      results: $('#results-panel'),
+      comp: $('#comparison-slider'),
+      compSide: $('#comp-depth-side'),
+      compOriginal: $('#comp-original'),
+      compDepth: $('#comp-depth'),
+      compDivider: $('#comp-divider'),
+      issueList: $('#issue-list'),
+      spatialMetrics: $('#spatial-metrics'),
+      dimType: $('#dim-room-type'),
+      dimText: $('#dimension-card-text'),
+      dimArea: $('#dim-area'),
+      dimConfidence: $('#dim-confidence'),
+      city: $('#dim-city'),
+      age: $('#dim-age'),
+      house: $('#dim-house'),
+      scope: $('#dim-scope'),
+      width: $('#dim-width-input'),
+      depth: $('#dim-depth-input'),
+      height: $('#dim-height-input')
+    };
 
-  function resetStepper() {
-    stepperSteps.forEach(s => { s.classList.remove('stepper__step--done', 'stepper__step--active'); });
-    stepperSteps[0]?.classList.add('stepper__step--active');
-  }
+    let currentPhoto = PL.photo && PL.photo.dataURL ? { name: PL.photo.name || '照片', dataURL: PL.photo.dataURL } : null;
+    let lastFeatures = null;
 
-  function markStepper(idx) {
-    stepperSteps.forEach((s, i) => {
-      s.classList.toggle('stepper__step--done', i < idx);
-      s.classList.toggle('stepper__step--active', i === idx);
+    const showError = (msg) => {
+      els.error.textContent = msg || '';
+      els.error.hidden = !msg;
+    };
+
+    const cityList = () => Utils.$$('option', els.city).map((o) => o.value);
+    const ruleProvince = (city) => {
+      const rule = Subsidy.getRule(city);
+      return (rule && rule.province) || PL.settings.province || '浙江省';
+    };
+
+    // 初始化表单
+    const cities = Object.keys(MockData.citiesByProvince).reduce((acc, prov) => {
+      (MockData.citiesByProvince[prov] || []).forEach((c) => { if (c !== '全国' && acc.indexOf(c) < 0) acc.push(c); });
+      return acc;
+    }, []);
+    if (!cities.length) cities.push('杭州市');
+    els.city.innerHTML = cities.map((c) => '<option value="' + Utils.escapeHtml(c) + '">' + Utils.escapeHtml(c) + '</option>').join('');
+    let initialCity = PL.settings.city && cities.indexOf(PL.settings.city) >= 0 ? PL.settings.city : '杭州市';
+    els.city.value = initialCity;
+    els.age.value = PL.settings.ageGroup === '80+' ? '80+' : '60-79';
+    els.house.value = PL.settings.houseType === '公房' ? '公房' : '商品房';
+    els.scope.value = PL.settings.scope === '整体' ? '整体' : '局部';
+
+    const dims = PL.dimensions || { width: 2.0, depth: 2.5, height: 2.6 };
+    els.width.value = dims.width;
+    els.depth.value = dims.depth;
+    els.height.value = dims.height;
+
+    const readSettings = () => ({
+      province: ruleProvince(els.city.value),
+      city: els.city.value,
+      ageGroup: els.age.value,
+      houseType: els.house.value,
+      scope: els.scope.value
     });
-  }
 
-  function loadImage(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const timer = setTimeout(() => reject(new Error('加载超时')), 15000);
-      img.onload = () => { clearTimeout(timer); resolve(img); };
-      img.onerror = () => { clearTimeout(timer); reject(new Error('加载失败')); };
-      img.src = src;
-    });
-  }
+    const readDims = () => {
+      const width = parseFloat(els.width.value);
+      const depth = parseFloat(els.depth.value);
+      const height = parseFloat(els.height.value);
+      if (!isFinite(width) || width < 1 || width > 20) return { error: '房间宽请输入 1–20 m 之间的数值' };
+      if (!isFinite(depth) || depth < 1 || depth > 20) return { error: '房间深请输入 1–20 m 之间的数值' };
+      if (!isFinite(height) || height < 2 || height > 5) return { error: '层高请输入 2–5 m 之间的数值' };
+      return { width: Math.round(width * 100) / 100, depth: Math.round(depth * 100) / 100, height: Math.round(height * 100) / 100, area: Math.round(width * depth * 100) / 100 };
+    };
 
-  if (uploadInner) {
-    uploadInner.addEventListener('dragover', e => { e.preventDefault(); uploadInner.classList.add('drag-over'); });
-    uploadInner.addEventListener('dragleave', () => uploadInner.classList.remove('drag-over'));
-    uploadInner.addEventListener('drop', e => {
-      e.preventDefault();
-      uploadInner.classList.remove('drag-over');
-      const file = e.dataTransfer.files[0];
-      if (file && file.type.startsWith('image/')) handleFile(file);
-    });
-    uploadInner.addEventListener('click', () => uploadInput?.click());
-  }
+    const setStartState = () => {
+      const ready = !!currentPhoto;
+      els.startBtn.disabled = !ready;
+      els.hint.textContent = ready ? '点击开始规则评估' : '请先选择照片';
+    };
 
-  if (uploadInput) {
-    uploadInput.addEventListener('change', function () {
-      if (this.files[0]) handleFile(this.files[0]);
-    });
-  }
+    const setPreview = (src, name) => {
+      if (!src) {
+        els.preview.hidden = true;
+        els.previewImg.removeAttribute('src');
+        els.fileName.textContent = '';
+        return;
+      }
+      els.preview.hidden = false;
+      els.previewImg.src = src;
+      els.fileName.textContent = name || '';
+    };
 
-  if (useSampleBtn) {
-    useSampleBtn.addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (previewName) previewName.textContent = 'wc.jpg';
-      if (previewSize) previewSize.textContent = '示例图片（卫生间）';
-      if (previewImg) previewImg.src = MD.room.images.original;
-      if (uploadInner) uploadInner.style.display = 'none';
-      if (uploadPreview) uploadPreview.style.display = 'block';
-      resetStepper();
-      runPipeline(MD.room.images.original, { name: 'wc.jpg', sizeLabel: '示例图片（卫生间）' });
-    });
-  }
+    const setProcessingStep = (step, pct, status, detail) => {
+      $$('.proc-steps li').forEach((li) => {
+        const n = Number(li.dataset.proc);
+        li.classList.toggle('is-done', n < step);
+        li.classList.toggle('is-active', n === step);
+      });
+      els.procBar.style.width = pct + '%';
+      els.procStatus.textContent = status || '';
+      els.procDetail.textContent = detail || '';
+    };
 
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      sourceImage = null;
-      lastAnalysis = null;
+    const initSlider = () => {
+      const comp = els.comp;
+      const side = els.compSide;
+      const divider = els.compDivider;
+      if (!comp || !side || !divider) return;
+
+      const setPct = (pct) => {
+        const p = Math.max(0, Math.min(100, pct));
+        side.style.width = p + '%';
+        divider.style.left = p + '%';
+        divider.setAttribute('aria-valuenow', String(Math.round(p)));
+        const rect = comp.getBoundingClientRect();
+        if (rect.width) side.style.setProperty('--comp-w', rect.width + 'px');
+      };
+
+      const point = (e) => {
+        const rect = comp.getBoundingClientRect();
+        if (!rect.width) return;
+        setPct(((e.clientX - rect.left) / rect.width) * 100);
+      };
+
+      let dragging = false;
+      const onDown = (e) => {
+        dragging = true;
+        if (comp.setPointerCapture && e.pointerId != null) {
+          try { comp.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        }
+        point(e);
+        e.preventDefault();
+      };
+      const onMove = (e) => { if (dragging) point(e); };
+      const onUp = () => { dragging = false; };
+      const onKey = (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const now = parseFloat(divider.getAttribute('aria-valuenow')) || 50;
+        setPct(now + (e.key === 'ArrowLeft' ? -5 : 5));
+        e.preventDefault();
+      };
+      const onResize = () => {
+        const p = parseFloat(divider.getAttribute('aria-valuenow')) || 50;
+        setPct(p);
+      };
+
+      comp.addEventListener('pointerdown', onDown);
+      comp.addEventListener('pointermove', onMove);
+      comp.addEventListener('pointerup', onUp);
+      comp.addEventListener('pointercancel', onUp);
+      divider.addEventListener('keydown', onKey);
+      window.addEventListener('resize', onResize);
+      cleanupFns.push(() => window.removeEventListener('resize', onResize));
+
+      setPct(50);
+      const refresh = () => onResize();
+      if (els.compOriginal) els.compOriginal.addEventListener('load', refresh);
+      if (els.compDepth) els.compDepth.addEventListener('load', refresh);
+    };
+
+    const populateResults = () => {
+      const spatial = PL.spatial;
+      const dimensions = PL.dimensions;
+      const photo = PL.photo;
+      if (!spatial || !dimensions || !photo) return;
+
+      els.compOriginal.src = photo.dataURL || '';
+      els.compDepth.src = spatial.featureURL || photo.dataURL || '';
+      els.dimText.textContent = dimensions.width + ' m × ' + dimensions.depth + ' m × ' + dimensions.height + ' m';
+      els.dimArea.textContent = '约 ' + (spatial.area != null ? spatial.area : dimensions.area) + ' m²';
+      els.dimConfidence.textContent = (spatial.metrics && spatial.metrics.avgBrightness != null ? spatial.metrics.avgBrightness + ' lx' : '—') + '（图像明暗估算）';
+      if (els.dimType) els.dimType.textContent = photo.source === 'sample' ? '当前房间（卫生间示例）' : '当前房间（照片评估）';
+
+      const m = spatial.metrics || {};
+      const metricRows = [
+        ['过道估算宽度', m.corridorWidth != null ? m.corridorWidth.toFixed(2) + ' m' : '—'],
+        ['门槛高差', m.thresholdHeight != null ? m.thresholdHeight + ' mm' : '—'],
+        ['卫浴转身净空', m.bathroomClearance != null ? m.bathroomClearance.toFixed(2) + ' m' : '—'],
+        ['主要通道净宽', m.furnitureClearance != null ? m.furnitureClearance.toFixed(2) + ' m' : '—'],
+        ['照明估算', m.avgBrightness != null ? m.avgBrightness + ' lx' : '—'],
+        ['墙体条件', m.wallBearingCondition || '—']
+      ];
+      els.spatialMetrics.innerHTML = metricRows.map((row) =>
+        '<div><dt>' + Utils.escapeHtml(row[0]) + '</dt><dd>' + Utils.escapeHtml(row[1]) + '</dd></div>'
+      ).join('');
+
+      const issues = spatial.issues || [];
+      els.issueList.innerHTML = issues.length ? issues.map((issue) => {
+        const cls = Utils.severityClass[issue.severity] || 'low';
+        return (
+          '<div class="issue-card issue-card--' + cls + '">' +
+            '<div class="issue-card__head">' +
+              '<span class="issue-card__title">' + Utils.escapeHtml(issue.title) + '</span>' +
+              '<span class="badge badge--' + cls + '">' + Utils.escapeHtml(issue.severityLabel || '') + '</span>' +
+            '</div>' +
+            '<div class="issue-card__meta">' + Utils.escapeHtml(issue.area || '') + ' · 实测/估算 <b>' + Utils.escapeHtml(issue.measured || '—') + '</b> · 参考 <b>' + Utils.escapeHtml(issue.standard || '—') + '</b></div>' +
+          '</div>'
+        );
+      }).join('') : '<p class="muted">未触发规则问题，可继续查看方案页面。</p>';
+
+      els.processing.hidden = true;
+      els.results.hidden = false;
+      initSlider();
+    };
+
+    const runAnalysis = async (src, name) => {
+      const token = ++runToken;
+      const dims = readDims();
+      if (dims.error) { showError(dims.error); return; }
+      showError('');
+      PL.setSettings(readSettings());
+      PL.setData('photo', { name: name || '当前照片', dataURL: src, source: src.indexOf('assets/') === 0 ? 'sample' : 'upload' });
+
+      els.results.hidden = true;
+      els.processing.hidden = false;
+      els.startBtn.disabled = true;
+      els.hint.textContent = '正在评估…';
+
+      try {
+        setProcessingStep(1, 18, '读取照片', '正在读取本地图片…');
+        const img = await Rules.loadImage(src);
+        if (token !== runToken) return;
+        await sleep(180);
+        if (token !== runToken) return;
+
+        PL.setData('dimensions', dims);
+        setProcessingStep(2, 42, '检查尺寸与图像特征', '正在计算明暗与边缘特征（非 AI 识别）…');
+        const features = Rules.analyzeImage(img);
+        lastFeatures = features;
+        if (token !== runToken) return;
+        await sleep(200);
+        if (token !== runToken) return;
+
+        setProcessingStep(3, 68, '生成问题清单与指标', '正在按规则比对通行、高差、净空与照度…');
+        const spatial = Rules.analyze(dims, features);
+        if (token !== runToken) return;
+        await sleep(200);
+        if (token !== runToken) return;
+
+        setProcessingStep(4, 90, '保存到当前浏览器', '正在保存到 localStorage…');
+        PL.setData('spatial', spatial);
+        if (token !== runToken) return;
+        await sleep(160);
+        if (token !== runToken) return;
+
+        setProcessingStep(4, 100, '评估完成', '已生成问题清单与空间指标。');
+        populateResults();
+        setStartState();
+        els.hint.textContent = '评估完成，可继续查看方案';
+        showToast('评估完成');
+      } catch (err) {
+        if (token !== runToken) return;
+        console.error('[upload] analysis failed:', err);
+        els.processing.hidden = true;
+        els.results.hidden = true;
+        els.startBtn.disabled = !currentPhoto;
+        els.hint.textContent = '评估失败，请重试';
+        showError(err && err.message ? err.message : '图片处理失败，请更换图片重试');
+      }
+    };
+
+    const handleFile = (file) => {
+      if (!file) return;
+      showError('');
+      if (!file.type || !file.type.startsWith('image/')) {
+        showError('请选择图片文件（JPG / PNG / WebP）');
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showError('图片不能超过 10MB，请压缩后重试');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentPhoto = { name: file.name || '照片', dataURL: reader.result };
+        PL.setData('photo', currentPhoto);
+        setPreview(reader.result, file.name || '照片');
+        els.results.hidden = true;
+        els.processing.hidden = true;
+        setStartState();
+        els.hint.textContent = '已选择照片，点击开始规则评估';
+        showToast('照片已载入');
+      };
+      reader.onerror = () => showError('读取图片失败，请重试');
+      reader.readAsDataURL(file);
+    };
+
+    const clearAll = () => {
+      runToken++;
+      currentPhoto = null;
+      lastFeatures = null;
       PL.reset();
-      if (uploadInner) uploadInner.style.display = '';
-      if (uploadPreview) uploadPreview.style.display = 'none';
-      if (uploadInput) uploadInput.value = '';
-      if (processingPanel) processingPanel.style.display = 'none';
-      if (resultsPanel) resultsPanel.style.display = 'none';
-      resetStepper();
-    });
-  }
-
-  function handleFile(file) {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const src = ev.target.result;
-      if (previewImg) previewImg.src = src;
-      if (previewName) previewName.textContent = file.name;
-      if (previewSize) previewSize.textContent = (file.size / 1024 / 1024).toFixed(1) + ' MB';
-      if (uploadInner) uploadInner.style.display = 'none';
-      if (uploadPreview) uploadPreview.style.display = 'block';
-      resetStepper();
-      runPipeline(src, { name: file.name, sizeLabel: previewSize?.textContent || '' });
+      setPreview(null, '');
+      els.results.hidden = true;
+      els.processing.hidden = true;
+      if (els.compOriginal) els.compOriginal.removeAttribute('src');
+      if (els.compDepth) els.compDepth.removeAttribute('src');
+      showError('');
+      setStartState();
+      showToast('已清空流程数据');
     };
-    reader.readAsDataURL(file);
-  }
 
-  async function runPipeline(imageSrc, fileMeta = {}) {
-    if (!processingPanel || !resultsPanel) return;
-    PL.reset();
-    processingPanel.style.display = 'block';
-    resultsPanel.style.display = 'none';
-
-    const isSampleDemo = isRoomSample(imageSrc, fileMeta);
-    const dims = isSampleDemo ? { ...MD.room.dimensions } : readDimensions();
-    setDimensionInputs(dims);
-    MD.room.dimensions = { ...dims };
-
-    const procSteps = document.querySelectorAll('.processing-step');
-    const bar = document.getElementById('proc-bar');
-    const detail = document.getElementById('proc-detail');
-    procSteps.forEach(s => s.classList.remove('done'));
-    if (bar) bar.style.width = '0%';
-    if (detail) detail.textContent = '';
-
-    setProc(procSteps, 0, '⏳', '正在加载图像...');
-    try {
-      sourceImage = await loadImage(imageSrc);
-    } catch (err) {
-      if (detail) detail.innerHTML = '<span style="color:#EF4444">图像加载失败：' + escapeHtml(err.message) + '</span>';
-      return;
-    }
-
-    PL.setData('photo', {
-      dataURL: imageSrc,
-      name: fileMeta.name || 'uploaded-room-photo',
-      widthPx: sourceImage.naturalWidth,
-      heightPx: sourceImage.naturalHeight
-    });
-    PL.setData('dimensions', dims);
-
-    finishProc(procSteps, 0);
-    if (bar) bar.style.width = '25%';
-    markStepper(1);
-    if (detail) detail.innerHTML = '<span>图像加载完成 (' + sourceImage.naturalWidth + '×' + sourceImage.naturalHeight + 'px)<br>正在输入<strong>冻结MDE模型</strong>...</span>';
-    await sleep(450);
-
-    setProc(procSteps, 1, '⏳', '阶段一：<strong>Depth Anything 相对深度预测</strong>中...<br>纹理分析 → 几何推理 → 深度生成');
-    if (bar) bar.style.width = '45%';
-    await sleep(isSampleDemo ? 260 : 550);
-
-    const depthArtifacts = isSampleDemo ? getSampleDepthArtifacts(sourceImage, dims) : generateDepthArtifacts(sourceImage, dims);
-    if (bar) bar.style.width = '62%';
-    if (detail) detail.innerHTML = '<span>阶段一完成：已生成<strong>度量深度图</strong><br>正在提取空间结构与通行路径特征...</span>';
-    await sleep(isSampleDemo ? 220 : 500);
-
-    const analysis = isSampleDemo
-      ? buildSampleDemoAnalysis(sourceImage, dims, depthArtifacts)
-      : buildAnalysis(sourceImage, dims, depthArtifacts);
-    lastAnalysis = analysis;
-    window.DepthAnalysis = analysis.depth;
-
-    PL.setData('depth', analysis.depth);
-    PL.setData('spatial', analysis.spatial);
-
-    finishProc(procSteps, 1);
-    if (bar) bar.style.width = '75%';
-    markStepper(2);
-    if (detail) detail.innerHTML = '<span>检测到 <strong>' + analysis.spatial.issues.length + '</strong> 个适老化关键问题</span>';
-    await sleep(isSampleDemo ? 240 : 400);
-
-    setProc(procSteps, 2, '⏳', '阶段二：<strong>k-NN度量对齐</strong>中...<br>度量锚点 ' + dims.width.toFixed(1) + '×' + dims.depth.toFixed(1) + '×' + dims.height.toFixed(1) + 'm（用户输入）');
-    if (bar) bar.style.width = '88%';
-    await sleep(isSampleDemo ? 260 : 550);
-    finishProc(procSteps, 2);
-    markStepper(3);
-
-    const pointCloudCount = estimatePointCount(dims);
-    PL.setData('3d', {
-      dimensions: dims,
-      pointCloudCount,
-      reconstructedAt: new Date().toLocaleString('zh-CN'),
-      modelId: isSampleDemo ? 'room_sample_fixed_v1' : 'generic_reconstruction',
-      sourcePhoto: fileMeta.name || (isSampleDemo ? 'room_sample.png' : 'uploaded-image')
-    });
-
-    setProc(procSteps, 3, '✓', '<span style="color:var(--color-success)">深度图、3D数据和关键信息已生成</span>');
-    procSteps[3]?.classList.add('done');
-    markStepper(4);
-    if (bar) bar.style.width = '100%';
-    await sleep(isSampleDemo ? 180 : 350);
-
-    processingPanel.style.display = 'none';
-    resultsPanel.style.display = 'block';
-    populateResults(analysis);
-    initComparisonSlider();
-    showToast('分析完成，已生成深度图、3D数据和改造关键信息', 'success');
-  }
-
-  function readDimensions() {
-    const width = parseFloat(document.getElementById('dim-width-input')?.value) || 4.2;
-    const depth = parseFloat(document.getElementById('dim-depth-input')?.value) || 5.4;
-    const height = parseFloat(document.getElementById('dim-height-input')?.value) || 2.8;
-    return {
-      width,
-      depth,
-      height,
-      area: Math.round(width * depth * 100) / 100
+    // ---------- 事件绑定 ----------
+    const onZoneClick = () => els.input.click();
+    const onZoneKey = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.input.click(); }
     };
-  }
-
-  function setDimensionInputs(dims) {
-    const w = document.getElementById('dim-width-input');
-    const d = document.getElementById('dim-depth-input');
-    const h = document.getElementById('dim-height-input');
-    if (w) w.value = String(dims.width);
-    if (d) d.value = String(dims.depth);
-    if (h) h.value = String(dims.height);
-  }
-
-  function isRoomSample(imageSrc, fileMeta) {
-    const src = String(imageSrc || '').toLowerCase();
-    const name = String(fileMeta?.name || '').toLowerCase();
-    return src.includes('wc.jpg') || src.includes('room_sample.png') || src.includes('assets/images/room_sample') || name === 'wc.jpg' || name === 'room_sample.png';
-  }
-
-  function getSampleDepthArtifacts(img, dims) {
-    // Use pre-generated accurate depth map for the sample photo
-    return {
-      depthMapURL: 'assets/images/wc-depth.webp',
-      confidence: 0.96,
-      edgeCount: 520,
-      stage1: { relativeMin: 0.02, relativeMax: 0.98, model: 'Depth-Anything V2 (pre-generated)' },
-      stage2: { validPriorCount: 8, knnK: 5, depthMin: 0.15, depthMax: Math.max(2.8, dims.depth), scaleHint: 1.05, offsetHint: 0.03 }
+    const onZoneDragOver = (e) => { e.preventDefault(); els.zone.classList.add('is-dragover'); };
+    const onZoneDragLeave = () => els.zone.classList.remove('is-dragover');
+    const onZoneDrop = (e) => {
+      e.preventDefault();
+      els.zone.classList.remove('is-dragover');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleFile(file);
     };
-  }
-
-  function generateDepthArtifacts(img, dims) {
-    const canvas = document.createElement('canvas');
-    const maxW = 560;
-    const scale = Math.min(1, maxW / Math.max(img.naturalWidth || img.width, 1));
-    canvas.width = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
-    canvas.height = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-    try {
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-      const w = canvas.width;
-      const h = canvas.height;
-      const rel = buildRelativeDepthField(data, w, h);
-      const aligned = alignMetricDepth(rel, w, h, dims);
-      let metricDepth = aligned.metricDepth;
-      const dMin = aligned.depthMin;
-      const dMax = Math.max(aligned.depthMax, dMin + 1e-6);
-
-      // Stage 3: edge-preserving refinement (bilateral-like)
-      const refined = edgePreservingRefine(metricDepth, w, h, 3);
-
-      for (let p = 0; p < refined.length; p++) {
-        const norm = clamp((refined[p] - dMin) / (dMax - dMin), 0, 1);
-        const color = depthColor(Math.round(norm * 255));
-        const i = p * 4;
-        data[i] = color[0];
-        data[i + 1] = color[1];
-        data[i + 2] = color[2];
-        data[i + 3] = 255;
-      }
-      ctx.putImageData(imageData, 0, 0);
-
-      return {
-        depthMapURL: canvas.toDataURL('image/jpeg', 0.9),
-        confidence: aligned.confidence,
-        edgeCount: rel.edgeCount,
-        stage1: {
-          relativeMin: rel.minRel,
-          relativeMax: rel.maxRel,
-          model: 'Prior Depth Anything (texture+dark-channel+geometry)'
-        },
-        stage2: {
-          validPriorCount: aligned.validPriorCount,
-          knnK: aligned.knnK,
-          depthMin: aligned.depthMin,
-          depthMax: aligned.depthMax,
-          scaleHint: aligned.scaleHint,
-          offsetHint: aligned.offsetHint
-        },
-        stage3: {
-          method: 'Edge-preserving bilateral refinement',
-          iterations: 3
+    const onInputChange = () => {
+      const file = els.input.files && els.input.files[0];
+      if (file) handleFile(file);
+      els.input.value = '';
+    };
+    const onPaste = (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf('image') === 0) {
+          const file = items[i].getAsFile();
+          if (file) { handleFile(file); e.preventDefault(); }
+          break;
         }
-      };
-    } catch (err) {
-      const grd = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      grd.addColorStop(0, '#ef4444');
-      grd.addColorStop(0.4, '#f59e0b');
-      grd.addColorStop(0.7, '#10b981');
-      grd.addColorStop(1, '#2563eb');
-      ctx.fillStyle = grd;
-      ctx.globalAlpha = 0.72;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalAlpha = 1;
-      return {
-        depthMapURL: canvas.toDataURL('image/jpeg', 0.88),
-        confidence: 0.82,
-        edgeCount: 380,
-        stage1: { relativeMin: 0, relativeMax: 1, model: 'Fallback' },
-        stage2: { validPriorCount: 0, knnK: 0, depthMin: 0.3, depthMax: Math.max(3.2, dims.depth), scaleHint: 1, offsetHint: 0 }
-      };
-    }
-  }
+      }
+    };
+    const onUseSample = () => {
+      els.width.value = '2.0';
+      els.depth.value = '2.5';
+      els.height.value = '2.6';
+      const src = 'assets/images/wc.jpg';
+      currentPhoto = { name: 'wc.jpg（示例卫生间）', dataURL: src };
+      PL.setData('photo', currentPhoto);
+      setPreview(src, currentPhoto.name);
+      runAnalysis(src, currentPhoto.name);
+    };
+    const onStart = () => {
+      if (!currentPhoto) { showError('请先选择一张照片'); return; }
+      runAnalysis(currentPhoto.dataURL, currentPhoto.name);
+    };
+    const onUploadClear = () => {
+      runToken++;
+      currentPhoto = null;
+      PL.reset();
+      setPreview(null, '');
+      els.results.hidden = true;
+      els.processing.hidden = true;
+      setStartState();
+      showError('');
+      showToast('已移除照片');
+    };
+    const onReset = clearAll;
+    const onConfigChange = () => { PL.setSettings(readSettings()); };
+    const onDimsChange = () => {
+      const dims = readDims();
+      showError('');
+      if (!dims.error) {
+        // 尺寸变化后清除旧的空间评估及后续方案/预算，避免下游使用过期结果
+        PL.setData('dimensions', dims);
+        els.results.hidden = true;
+        setStartState();
+      }
+    };
 
-  function depthColor(depth) {
-    // Smooth gradient: Red (near, t=1) → Yellow (mid, t=0.5) → Blue (far, t=0)
-    const t = depth / 255; // 1=near(red), 0=far(blue)
-    let r, g, b;
-    if (t > 0.5) {
-      const k = (t - 0.5) * 2; // 0→1 from mid to near
-      r = Math.round(255);
-      g = Math.round(255 * k);
-      b = Math.round(50 * (1 - k));
+    els.zone.addEventListener('click', onZoneClick);
+    els.zone.addEventListener('keydown', onZoneKey);
+    els.zone.addEventListener('dragover', onZoneDragOver);
+    els.zone.addEventListener('dragleave', onZoneDragLeave);
+    els.zone.addEventListener('drop', onZoneDrop);
+    els.input.addEventListener('change', onInputChange);
+    els.useSample.addEventListener('click', onUseSample);
+    els.uploadClear.addEventListener('click', onUploadClear);
+    els.resetBtn.addEventListener('click', onReset);
+    els.startBtn.addEventListener('click', onStart);
+    document.addEventListener('paste', onPaste);
+    [els.city, els.age, els.house, els.scope].forEach((el) => el.addEventListener('change', onConfigChange));
+    [els.width, els.depth, els.height].forEach((el) => el.addEventListener('change', onDimsChange));
+    cleanupFns.push(() => document.removeEventListener('paste', onPaste));
+
+    PL.renderProgress('pipeline-progress');
+
+    // 恢复上次状态
+    if (currentPhoto) {
+      setPreview(currentPhoto.dataURL, currentPhoto.name);
+      setStartState();
+      if (PL.hasMinimumAnalysis()) {
+        const dimsSaved = PL.dimensions || dims;
+        els.width.value = dimsSaved.width;
+        els.depth.value = dimsSaved.depth;
+        els.height.value = dimsSaved.height;
+        populateResults();
+        els.hint.textContent = '已恢复上次评估结果';
+      }
     } else {
-      const k = t * 2; // 0→1 from far to mid
-      r = Math.round(50 + 205 * k);
-      g = Math.round(50 + 205 * k);
-      b = Math.round(200 - 150 * k);
+      setStartState();
     }
-    return [r, g, b];
   }
 
-  function buildAnalysis(img, dims, artifacts) {
-    const colors = extractRoomColors(img);
-    const metrics = buildSpatialMetrics(dims);
-    const depth = {
-      depthMapURL: artifacts.depthMapURL,
-      method: 'PriorDA Two-Stage Demo',
-      stages: [
-        { name: '冻结MDE相对深度预测', status: 'done' },
-        { name: 'k-NN像素级度量对齐', status: 'done' },
-        { name: '点云与空间结构准备', status: 'done' }
-      ],
-      confidence: artifacts.confidence,
-      ceilingColor: colors.ceilingColor,
-      wallColor: colors.wallColor,
-      floorColor: colors.floorColor,
-      windowX: dims.width > 4.8 ? 0.18 : 0.25,
-      windowW: dims.width > 4.8 ? 0.62 : 0.50,
-      doorSide: dims.width < 3.6 ? 'left' : 'right',
-      edgeCount: artifacts.edgeCount,
-      metricAlignment: artifacts.stage2,
-      photoDataURL: img.src,
-      dimensions: dims,
-      hasData: true
-    };
-
-    return {
-      depth,
-      spatial: {
-        metrics,
-        issues: metrics.issues,
-        generatedAt: new Date().toLocaleString('zh-CN')
-      }
-    };
-  }
-
-  function buildSampleDemoAnalysis(img, dims, artifacts) {
-    const colors = extractRoomColors(img);
-    const issues = [
-      issue({
-        type: '地面防滑不足',
-        area: '卫生间',
-        severity: 'high',
-        measuredValue: '潮湿瓷砖无防滑处理',
-        standardValue: '湿区地面应设防滑处理，摩擦系数≥0.5',
-        detail: '卫生间地面为普通瓷砖，遇水易滑，跌倒风险高。建议铺设防滑地砖或防滑垫。',
-        ref: 'MZ/T 218-2024 §5.1.12',
-        fix: '卫生间防滑改造',
-        estimatedCost: 3500
-      }),
-      issue({
-        type: '缺少安全扶手',
-        area: '卫生间',
-        severity: 'high',
-        measuredValue: '马桶区及淋浴区均未安装扶手',
-        standardValue: '马桶旁及淋浴区应按行动路线设置安全扶手',
-        detail: '如厕起身与淋浴转身缺乏支撑点，建议在马桶侧方安装L型扶手，淋浴区安装一字型扶手。',
-        ref: 'MZ/T 218-2024 §5.1.6',
-        fix: '安全扶手安装',
-        estimatedCost: 1800
-      }),
-      issue({
-        type: '淋浴区无隔断',
-        area: '卫生间',
-        severity: 'medium',
-        measuredValue: '淋浴区与干区未分隔',
-        standardValue: '淋浴区宜设挡水条或浴帘，干湿分离',
-        detail: '淋浴水外溅增加地面湿滑风险，建议加装挡水条与浴帘实现干湿分离。',
-        ref: 'GB 50763 §5.3',
-        fix: '淋浴区干湿分离改造',
-        estimatedCost: 2200
-      }),
-      issue({
-        type: '照明不足',
-        area: '卫生间',
-        severity: 'medium',
-        measuredValue: '72lx',
-        standardValue: '卫生间照度建议≥100lx',
-        detail: '卫生间整体照度偏低，老人夜间使用存在安全隐患。建议增设顶灯并加装感应夜灯。',
-        ref: 'MZ/T 218-2024 §5.1.4',
-        fix: '照明改善/感应灯安装',
-        estimatedCost: 1200
-      })
-    ];
-
-    const metrics = {
-      bathroomClearance: 0.85,
-      thresholdHeight: 18,
-      furnitureClearance: 0.62,
-      avgBrightness: 72,
-      obstacleCount: issues.length,
-      pixelScale: round4(dims.width / Math.max(img?.naturalWidth || 1, 1)),
-      pointCloudCount: estimatePointCount(dims),
-      issues
-    };
-
-    return {
-      depth: {
-        depthMapURL: artifacts.depthMapURL,
-        method: 'PriorDA Two-Stage Demo',
-        stages: [
-          { name: '冻结MDE相对深度预测', status: 'done' },
-          { name: 'k-NN像素级度量对齐', status: 'done' },
-          { name: '点云与空间结构准备', status: 'done' }
-        ],
-        confidence: artifacts.confidence,
-        ceilingColor: colors.ceilingColor,
-        wallColor: colors.wallColor,
-        floorColor: colors.floorColor,
-        windowX: 0.25,
-        windowW: 0.5,
-        doorSide: 'right',
-        edgeCount: artifacts.edgeCount,
-        metricAlignment: artifacts.stage2,
-        photoDataURL: img.src,
-        dimensions: dims,
-        hasData: true
-      },
-      spatial: {
-        metrics,
-        issues,
-        generatedAt: new Date().toLocaleString('zh-CN')
-      }
-    };
-  }
-
-  function extractRoomColors(img) {
-    const fallback = {
-      ceilingColor: { r: 250, g: 250, b: 250 },
-      wallColor: { r: 240, g: 232, b: 216 },
-      floorColor: { r: 200, g: 184, b: 157 }
-    };
+  window.mount_upload = function () {
     try {
-      const c = document.createElement('canvas');
-      c.width = c.height = 6;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, 6, 6);
-      const px = ctx.getImageData(0, 0, 6, 6).data;
-      const top = avgRows(px, 6, 0, 2);
-      const mid = avgRows(px, 6, 2, 4);
-      const bottom = avgRows(px, 6, 4, 6);
-      return { ceilingColor: top, wallColor: mid, floorColor: bottom };
+      mountUpload();
     } catch (err) {
-      return fallback;
+      console.error('[upload] mount failed:', err);
+      showToast('上传页面初始化失败');
     }
-  }
+  };
 
-  function avgRows(px, size, startRow, endRow) {
-    let r = 0, g = 0, b = 0, count = 0;
-    for (let y = startRow; y < endRow; y++) {
-      for (let x = 0; x < size; x++) {
-        const i = (y * size + x) * 4;
-        r += px[i]; g += px[i + 1]; b += px[i + 2]; count++;
-      }
-    }
-    return { r: Math.round(r / count), g: Math.round(g / count), b: Math.round(b / count) };
-  }
-
-  function buildSpatialMetrics(dims) {
-    const issues = [];
-    const corridorWidth = round2(dims.width * 0.35);
-    const thresholdHeight = dims.width < 4 ? 24 : 18;
-    const bathroomClearance = round2(Math.min(dims.width * 0.28, dims.depth * 0.22));
-    const furnitureClearance = round2(Math.max(0.62, dims.width * 0.22));
-    const avgBrightness = dims.depth > 5.2 ? 82 : 108;
-    const wallBearingRisk = dims.width > 4.8 ? '需复核' : '可安装轻型扶手';
-
-    if (corridorWidth < 1.2) {
-      issues.push(issue({
-        type: '过道过窄',
-        area: '公共通道',
-        severity: corridorWidth < 1.05 ? 'high' : 'medium',
-        measuredValue: corridorWidth.toFixed(2) + 'm',
-        standardValue: '建议≥1.20m',
-        detail: '主要通行路径宽度约 ' + corridorWidth.toFixed(2) + 'm，轮椅或助行器转向余量不足。',
-        ref: 'GB 50763 / MZ/T 218-2024 §5.1.2',
-        fix: '门宽拓展/过道拓宽',
-        estimatedCost: 3200
-      }));
-    }
-
-    issues.push(issue({
-      type: '门槛高差',
-      area: '房间连接节点',
-      severity: thresholdHeight > 20 ? 'high' : 'medium',
-      measuredValue: thresholdHeight + 'mm',
-      standardValue: '≤15mm并设坡面调节',
-      detail: '门槛区域存在约 ' + thresholdHeight + 'mm 高差，老人夜间通行和轮椅通过存在绊倒风险。',
-      ref: 'MZ/T 218-2024 §5.1.1.1',
-      fix: '门槛去除/坡道改造',
-      estimatedCost: 1500
-    }));
-
-    issues.push(issue({
-      type: '卫浴布局不佳',
-      area: '卫生间',
-      severity: bathroomClearance < 1.15 ? 'high' : 'medium',
-      measuredValue: bathroomClearance.toFixed(2) + 'm',
-      standardValue: '宜预留轮椅转向和坐姿洗浴空间',
-      detail: '卫浴湿区净空约 ' + bathroomClearance.toFixed(2) + 'm，淋浴、如厕和照护协助空间偏紧。',
-      ref: 'MZ/T 218-2024 §5.1.11',
-      fix: '卫生间无障碍改造',
-      estimatedCost: 8200
-    }));
-
-    issues.push(issue({
-      type: '墙体承重待核验',
-      area: '卫生间/过道墙面',
-      severity: wallBearingRisk === '需复核' ? 'medium' : 'low',
-      measuredValue: wallBearingRisk,
-      standardValue: '扶手应安装牢固，预留可靠构造',
-      detail: '根据墙面区域识别，扶手安装前需确认基层或采用膨胀螺栓加固，避免只固定在饰面层。',
-      ref: 'MZ/T 218-2024 §5.1.6',
-      fix: '墙体加固与扶手安装',
-      estimatedCost: 2600
-    }));
-
-    if (furnitureClearance < 0.9) {
-      issues.push(issue({
-        type: '家具摆放障碍',
-        area: '客厅',
-        severity: 'medium',
-        measuredValue: furnitureClearance.toFixed(2) + 'm',
-        standardValue: '主要通道建议≥0.90m',
-        detail: '沙发、茶几等家具形成局部窄通道，夜间行走容易碰撞。',
-        ref: 'MZ/T 218-2024 §5.1.8 / §5.2.1',
-        fix: '家具重新布局/无障碍通行优化',
-        estimatedCost: 1000
-      }));
-    }
-
-    issues.push(issue({
-      type: '缺少扶手',
-      area: '卫生间/过道',
-      severity: 'medium',
-      measuredValue: '未识别连续扶手',
-      standardValue: '按行动路线设置安全扶手',
-      detail: '墙面未检测到连续扶手特征，起身、转身和湿区通行支撑不足。',
-      ref: 'MZ/T 218-2024 §5.1.6',
-      fix: '安全扶手安装',
-      estimatedCost: 2200
-    }));
-
-    if (avgBrightness < 100) {
-      issues.push(issue({
-        type: '照明不足',
-        area: '过道/起居室',
-        severity: 'low',
-        measuredValue: avgBrightness + 'lx',
-        standardValue: '活动区域建议≥100lx',
-        detail: '平均照度估算约 ' + avgBrightness + 'lx，夜间路径建议补充感应脚灯和双控开关。',
-        ref: 'MZ/T 218-2024 §5.1.4',
-        fix: '照明改善/感应灯安装',
-        estimatedCost: 1600
-      }));
-    }
-
-    const sevOrder = { high: 0, medium: 1, low: 2 };
-    issues.sort((a, b) => sevOrder[a.severity] - sevOrder[b.severity]);
-
-    return {
-      corridorWidth,
-      thresholdHeight,
-      bathroomClearance,
-      furnitureClearance,
-      wallBearingCondition: wallBearingRisk,
-      avgBrightness,
-      obstacleCount: issues.length,
-      pixelScale: round4(dims.width / Math.max(sourceImage?.naturalWidth || 1, 1)),
-      pointCloudCount: estimatePointCount(dims),
-      issues
-    };
-  }
-
-  function issue(data) {
-    return { ...data, estimatedCost: Number(data.estimatedCost || 0) };
-  }
-
-  function populateResults(analysis) {
-    const dims = PL.dimensions || MD.room.dimensions;
-    const depth = analysis?.depth || PL.depth;
-    const spatial = analysis?.spatial || PL.spatial;
-    document.getElementById('dim-room-type').textContent = MD.room.roomType || '客厅';
-    document.getElementById('dim-width').textContent = dims.width + ' m';
-    document.getElementById('dim-depth').textContent = dims.depth + ' m';
-    document.getElementById('dim-height').textContent = dims.height + ' m';
-    document.getElementById('dim-area').textContent = dims.area.toFixed(2) + ' m²';
-    document.getElementById('dim-confidence').textContent = Math.round((depth?.confidence || 0.93) * 100) + '%';
-
-    const compOrig = document.getElementById('comp-original');
-    const compDepth = document.getElementById('comp-depth');
-    if (compOrig) compOrig.src = sourceImage?.src || PL.photo?.dataURL || MD.room.images.original;
-    if (compDepth) {
-      compDepth.src = depth?.depthMapURL || sourceImage?.src || MD.room.images.depthMap;
-      compDepth.classList.remove('depth-filter');
-    }
-
-    const features = document.querySelector('.dimension-features');
-    if (features && spatial?.metrics) {
-      features.innerHTML = [
-        '<span class="badge badge--primary">点云 ' + spatial.metrics.pointCloudCount.toLocaleString() + ' 点</span>',
-        '<span class="badge badge--warning">问题 ' + spatial.issues.length + ' 项</span>',
-        '<span class="badge badge--success">已完成度量对齐</span>'
-      ].join('');
-    }
-    renderSpatialSummary(spatial);
-  }
-
-  function renderSpatialSummary(spatial) {
-    const actions = document.querySelector('.upload-actions');
-    if (!actions || !spatial) return;
-    document.getElementById('spatial-summary-card')?.remove();
-    const metrics = spatial.metrics || {};
-    const card = document.createElement('div');
-    card.className = 'spatial-summary-card';
-    card.id = 'spatial-summary-card';
-    card.innerHTML = '<h3>关键信息提取</h3>' +
-      '<div class="spatial-metric-grid">' +
-      metricHtml('过道宽度', metrics.corridorWidth?.toFixed(2) + ' m', '建议≥1.20m') +
-      metricHtml('门槛高差', metrics.thresholdHeight + ' mm', '≤15mm并设坡面') +
-      metricHtml('卫浴净空', metrics.bathroomClearance?.toFixed(2) + ' m', '需满足照护转身') +
-      metricHtml('墙体承重', metrics.wallBearingCondition || '需复核', '扶手需可靠固定') +
-      metricHtml('家具通道', metrics.furnitureClearance?.toFixed(2) + ' m', '建议≥0.90m') +
-      metricHtml('照明估算', metrics.avgBrightness + ' lx', '建议≥100lx') +
-      '</div>' +
-      '<div class="spatial-issue-list">' +
-      spatial.issues.map(i => '<div class="spatial-issue spatial-issue--' + i.severity + '">' +
-        '<span class="badge badge--' + badgeType(i.severity) + '">' + severityName(i.severity) + '</span>' +
-        '<strong>' + escapeHtml(i.area) + ' · ' + escapeHtml(i.type) + '</strong>' +
-        '<span>' + escapeHtml(i.measuredValue) + ' / ' + escapeHtml(i.standardValue) + '</span>' +
-        '<p>' + escapeHtml(i.detail) + '</p>' +
-      '</div>').join('') +
-      '</div>';
-    actions.parentNode.insertBefore(card, actions);
-  }
-
-  function hydrateExistingResult() {
-    if (!PL.hasMinimumAnalysis()) return;
-    const photoSrc = PL.photo?.dataURL || MD.room.images.original;
-    if (previewImg) previewImg.src = photoSrc;
-    if (previewName) previewName.textContent = PL.photo?.name || '上次分析图片';
-    if (previewSize) previewSize.textContent = PL.photo?.widthPx ? PL.photo.widthPx + '×' + PL.photo.heightPx + 'px' : '已恢复';
-    if (uploadInner) uploadInner.style.display = 'none';
-    if (uploadPreview) uploadPreview.style.display = 'block';
-    if (resultsPanel) resultsPanel.style.display = 'block';
-    markStepper(4);
-    populateResults({ depth: PL.depth, spatial: PL.spatial });
-    initComparisonSlider();
-  }
-
-  function metricHtml(label, value, standard) {
-    return '<div class="spatial-metric"><span>' + label + '</span><strong>' + (value || '-') + '</strong><small>' + standard + '</small></div>';
-  }
-
-  function setProc(steps, idx, icon, text) {
-    const step = steps[idx];
-    const detail = document.getElementById('proc-detail');
-    step?.querySelector('.processing-step__icon') && (step.querySelector('.processing-step__icon').textContent = icon);
-    if (detail) detail.innerHTML = '<span>' + text + '</span>';
-  }
-
-  function finishProc(steps, idx) {
-    const step = steps[idx];
-    step?.classList.add('done');
-    step?.querySelector('.processing-step__icon') && (step.querySelector('.processing-step__icon').textContent = '✓');
-  }
-
-  function initComparisonSlider() {
-    const slider = document.getElementById('comparison-slider');
-    const divider = document.getElementById('comp-divider');
-    const depthSide = document.getElementById('comp-depth-side');
-    if (!slider || !divider || !depthSide || divider.dataset.bound === 'true') return;
-    divider.dataset.bound = 'true';
-    let dragging = false;
-    const update = clientX => {
-      const rect = slider.getBoundingClientRect();
-      const x = Math.max(20, Math.min(clientX - rect.left, rect.width - 20));
-      const pct = x / rect.width * 100;
-      depthSide.style.width = pct + '%';
-      divider.style.left = pct + '%';
-    };
-    divider.addEventListener('mousedown', e => { dragging = true; e.preventDefault(); });
-    document.addEventListener('mousemove', e => { if (dragging) update(e.clientX); });
-    document.addEventListener('mouseup', () => { dragging = false; });
-    divider.addEventListener('touchstart', e => { dragging = true; e.preventDefault(); });
-    document.addEventListener('touchmove', e => { if (dragging) update(e.touches[0].clientX); }, { passive: false });
-    document.addEventListener('touchend', () => { dragging = false; });
-  }
-
-  function buildRelativeDepthField(data, w, h) {
-    const n = w * h;
-    const rel = new Float32Array(n);
-    const lum = new Float32Array(n);
-    const edge = new Float32Array(n);
-    let edgeCount = 0;
-
-    // Pass 1: luminance & edge strength
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const p = y * w + x;
-        const i = p * 4;
-        const r = data[i], g = data[i + 1], b = data[i + 2];
-        lum[p] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        const ix = x < w - 1 ? i + 4 : i;
-        const iy = y < h - 1 ? i + w * 4 : i;
-        const ex = Math.abs(data[ix] - r) + Math.abs(data[ix + 1] - g) + Math.abs(data[ix + 2] - b);
-        const ey = Math.abs(data[iy] - r) + Math.abs(data[iy + 1] - g) + Math.abs(data[iy + 2] - b);
-        edge[p] = clamp((ex + ey) / 765, 0, 1);
-        if (edge[p] > 0.22) edgeCount++;
-      }
-    }
-
-    // Pass 2: find horizon (floor-wall boundary) via max horizontal edge density
-    let horizonY = Math.round(h * 0.52);
-    let maxEdgeRow = 0;
-    for (let y = Math.round(h * 0.25); y < Math.round(h * 0.75); y++) {
-      let rowEdge = 0;
-      for (let x = 0; x < w; x++) rowEdge += edge[y * w + x];
-      if (rowEdge > maxEdgeRow) { maxEdgeRow = rowEdge; horizonY = y; }
-    }
-    const horizon = horizonY / Math.max(h - 1, 1);
-
-    // Pass 3: scene-aware depth (0=near → 1=far)
-    let minRel = 1, maxRel = 0;
-    for (let y = 0; y < h; y++) {
-      const yNorm = y / Math.max(h - 1, 1);
-      for (let x = 0; x < w; x++) {
-        const p = y * w + x;
-        let base;
-
-        if (yNorm > horizon) {
-          // Floor region: depth smoothly from near (0) at bottom → mid-far (~0.65) at horizon
-          const floorT = (yNorm - horizon) / (1 - horizon); // 0 at horizon, 1 at bottom
-          base = (1 - floorT) * 0.65; // 0.65 at horizon, 0 at bottom
-          // Objects on floor push depth closer
-          const objPush = edge[p] * 0.15;
-          base = Math.max(0, base - objPush);
-        } else {
-          // Wall/ceiling: far depth with subtle vertical cue (top slightly further)
-          const wallT = (horizon - yNorm) / horizon; // 0 at horizon, 1 at top
-          base = 0.65 + wallT * 0.35; // 0.65 at horizon → 1.0 at top
-        }
-
-        // Brightness refines: darker pixels slightly further (shadow = depth cue)
-        base += (1 - lum[p]) * 0.08;
-
-        rel[p] = clamp(base, 0, 1);
-        if (rel[p] < minRel) minRel = rel[p];
-        if (rel[p] > maxRel) maxRel = rel[p];
-      }
-    }
-    return { rel, minRel, maxRel, edgeCount };
-  }
-
-  function edgePreservingRefine(depth, w, h, iterations) {
-    // Bilateral-like: smooth flat regions, preserve edges
-    let buf = new Float32Array(depth);
-    for (let iter = 0; iter < iterations; iter++) {
-      const next = new Float32Array(w * h);
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const p = y * w + x;
-          const center = buf[p];
-          let sum = 0, weight = 0;
-          for (let dy = -2; dy <= 2; dy++) {
-            for (let dx = -2; dx <= 2; dx++) {
-              const nx = x + dx, ny = y + dy;
-              if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-                const q = ny * w + nx;
-                const diff = Math.abs(buf[q] - center);
-                const wght = Math.exp(-diff * diff * 12);
-                sum += buf[q] * wght;
-                weight += wght;
-              }
-            }
-          }
-          next[p] = sum / weight;
-        }
-      }
-      buf = next;
-    }
-    return buf;
-  }
-
-  function alignMetricDepth(stage1, w, h, dims) {
-    const rel = stage1.rel;
-    const total = w * h;
-    const metricDepth = new Float32Array(total);
-    const bucketSize = 24;
-    const gridW = Math.ceil(w / bucketSize);
-    const gridH = Math.ceil(h / bucketSize);
-    const buckets = Array.from({ length: gridW * gridH }, () => []);
-    const priors = [];
-    const depthBase = Math.max(0.35, dims.height * 0.12);
-    const depthSpan = Math.max(1.5, dims.depth * 0.95);
-
-    const anchorRatios = [
-      [0.12, 0.82], [0.88, 0.82], [0.22, 0.56], [0.78, 0.56], [0.5, 0.72], [0.5, 0.32], [0.2, 0.92], [0.8, 0.92]
-    ];
-
-    // Known valid prior pixels
-    anchorRatios.forEach(([rx, ry]) => {
-      const x = clamp(Math.round(rx * (w - 1)), 0, w - 1);
-      const y = clamp(Math.round(ry * (h - 1)), 0, h - 1);
-      const p = y * w + x;
-      const relVal = rel[p];
-      const metric = depthBase + relVal * depthSpan + (1 - ry) * 0.18;
-      addPrior(priors, buckets, gridW, bucketSize, x, y, relVal, metric);
-    });
-
-    // Expand with sampled reliable prior points
-    const stepX = Math.max(8, Math.floor(w / 34));
-    const stepY = Math.max(8, Math.floor(h / 22));
-    for (let y = stepY; y < h; y += stepY) {
-      const yNorm = y / Math.max(h - 1, 1);
-      for (let x = stepX; x < w; x += stepX) {
-        const p = y * w + x;
-        const relVal = rel[p];
-        if (relVal < 0.04 || relVal > 0.98) continue;
-        const metric = depthBase + relVal * depthSpan + (1 - yNorm) * 0.12;
-        addPrior(priors, buckets, gridW, bucketSize, x, y, relVal, metric);
-      }
-    }
-
-    const k = 5;
-    let depthMin = Number.POSITIVE_INFINITY;
-    let depthMax = Number.NEGATIVE_INFINITY;
-    let alignedCount = 0;
-    let scaleAcc = 0;
-    let offsetAcc = 0;
-
-    // Speed-up: solve local affine alignment by blocks, then apply to pixels.
-    // This keeps pixel-level mapping while avoiding expensive per-pixel neighbor search.
-    const localAffine = computeLocalAffineGrid(priors, buckets, gridW, gridH, bucketSize, k, depthBase, depthSpan);
-    for (let y = 0; y < h; y++) {
-      const gy = Math.min(gridH - 1, Math.floor(y / bucketSize));
-      for (let x = 0; x < w; x++) {
-        const gx = Math.min(gridW - 1, Math.floor(x / bucketSize));
-        const p = y * w + x;
-        const affine = localAffine[gy * gridW + gx];
-        const localScale = affine.scale;
-        const localOffset = affine.offset;
-        const value = localScale * rel[p] + localOffset;
-        metricDepth[p] = value;
-        alignedCount++;
-        scaleAcc += localScale;
-        offsetAcc += localOffset;
-        if (value < depthMin) depthMin = value;
-        if (value > depthMax) depthMax = value;
-      }
-    }
-
-    if (!Number.isFinite(depthMin) || !Number.isFinite(depthMax)) {
-      depthMin = depthBase;
-      depthMax = depthBase + depthSpan;
-    }
-
-    const scaleHint = alignedCount ? scaleAcc / alignedCount : 1;
-    const offsetHint = alignedCount ? offsetAcc / alignedCount : 0;
-    const confidence = clamp(0.87 + Math.min(priors.length / 500, 0.08), 0.82, 0.97);
-
-    return {
-      metricDepth,
-      validPriorCount: priors.length,
-      knnK: k,
-      depthMin: round3(depthMin),
-      depthMax: round3(depthMax),
-      scaleHint: round4(scaleHint),
-      offsetHint: round4(offsetHint),
-      confidence
-    };
-  }
-
-  function addPrior(priors, buckets, gridW, bucketSize, x, y, rel, metric) {
-    const id = priors.length;
-    const point = { x, y, rel, metric };
-    priors.push(point);
-    const bx = Math.floor(x / bucketSize);
-    const by = Math.floor(y / bucketSize);
-    const bi = by * gridW + bx;
-    if (buckets[bi]) buckets[bi].push(id);
-  }
-
-  function computeLocalAffineGrid(priors, buckets, gridW, gridH, bucketSize, k, depthBase, depthSpan) {
-    const result = Array.from({ length: gridW * gridH }, () => ({ scale: 1, offset: depthBase }));
-    const fallbackScale = depthSpan;
-    for (let gy = 0; gy < gridH; gy++) {
-      for (let gx = 0; gx < gridW; gx++) {
-        const cx = gx * bucketSize + bucketSize / 2;
-        const cy = gy * bucketSize + bucketSize / 2;
-        const candidates = [];
-        let radius = 0;
-        while (candidates.length < k && radius < 4) {
-          for (let yy = Math.max(0, gy - radius); yy <= Math.min(gridH - 1, gy + radius); yy++) {
-            for (let xx = Math.max(0, gx - radius); xx <= Math.min(gridW - 1, gx + radius); xx++) {
-              if (Math.abs(xx - gx) !== radius && Math.abs(yy - gy) !== radius) continue;
-              const list = buckets[yy * gridW + xx];
-              if (!list || !list.length) continue;
-              list.forEach(idx => {
-                const p = priors[idx];
-                const dx = p.x - cx;
-                const dy = p.y - cy;
-                candidates.push({ rel: p.rel, metric: p.metric, dist2: dx * dx + dy * dy });
-              });
-            }
-          }
-          radius++;
-        }
-
-        if (candidates.length < 2) {
-          result[gy * gridW + gx] = { scale: fallbackScale, offset: depthBase };
-          continue;
-        }
-
-        candidates.sort((a, b) => a.dist2 - b.dist2);
-        const nn = candidates.slice(0, k);
-        let wSum = 0;
-        let relMean = 0;
-        let metricMean = 0;
-        nn.forEach(n => {
-          const ww = 1 / Math.max(Math.sqrt(n.dist2), 1.5);
-          wSum += ww;
-          relMean += ww * n.rel;
-          metricMean += ww * n.metric;
-        });
-        relMean /= wSum;
-        metricMean /= wSum;
-
-        let cov = 0;
-        let varRel = 0;
-        nn.forEach(n => {
-          const ww = 1 / Math.max(Math.sqrt(n.dist2), 1.5);
-          const dr = n.rel - relMean;
-          const dm = n.metric - metricMean;
-          cov += ww * dr * dm;
-          varRel += ww * dr * dr;
-        });
-        const scale = Math.abs(cov / Math.max(varRel, 1e-6));
-        const offset = metricMean - scale * relMean;
-        result[gy * gridW + gx] = { scale, offset };
-      }
-    }
-    return result;
-  }
-
-  function estimatePointCount(dims) {
-    return Math.round((dims.width * dims.depth * 1200) + (dims.width + dims.depth) * dims.height * 800);
-  }
-
-  function badgeType(severity) {
-    return severity === 'high' ? 'danger' : severity === 'medium' ? 'warning' : 'primary';
-  }
-
-  function severityName(severity) {
-    return ({ high: '高风险', medium: '中风险', low: '低风险' })[severity] || '待评估';
-  }
-
-  function escapeHtml(str) {
-    return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s]);
-  }
-
-  function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
-  function round2(n) { return Math.round(n * 100) / 100; }
-  function round3(n) { return Math.round(n * 1000) / 1000; }
-  function round4(n) { return Math.round(n * 10000) / 10000; }
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-};
-
-window.unmount_upload = function () {};
+  window.unmount_upload = function () {
+    runToken++;
+    cleanupFns.forEach((fn) => { try { fn(); } catch (err) { /* ignore */ } });
+    cleanupFns = [];
+  };
+})();

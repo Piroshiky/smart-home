@@ -1,302 +1,219 @@
-/* === Renovation Plan Page JS ===
- * Generates a personalized plan only from Pipeline.spatial. */
-
-window.mount_plan = function () {
-  const PL = window.Pipeline;
-  PL.renderProgress('pipeline-progress');
-  PL.goTo(4);
-
-  if (!PL.spatial || !Array.isArray(PL.spatial.issues)) {
-    renderPlanEmptyState();
-    return;
+/* 改造方案页：由问题清单生成方案，统一费用与补贴口径 */
+(function () {
+  function renderDonut(container, breakdown, total) {
+    const sum = breakdown.reduce((s, b) => s + (b.value || 0), 0) || 1;
+    const r = 54;
+    const C = 2 * Math.PI * r;
+    let offset = 0;
+    let startFrac = 0;
+    const circles = breakdown.map((b) => {
+      const frac = (b.value || 0) / sum;
+      const len = frac * C;
+      const circle = '<circle cx="80" cy="80" r="' + r + '" fill="none" stroke="' + b.color + '" stroke-width="18" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 80 80)"></circle>';
+      offset += len;
+      startFrac += frac;
+      return circle;
+    }).join('');
+    const legend = breakdown.map((b) => (
+      '<div class="cost-row"><span><i class="legend-swatch" style="background:' + b.color + '"></i> ' + Utils.escapeHtml(b.label) + '</span><span>' + Utils.formatCurrency(b.value || 0) + '</span></div>'
+    )).join('');
+    container.innerHTML =
+      '<div class="donut-wrap">' +
+        '<svg viewBox="0 0 160 160" role="img" aria-label="费用构成环形图">' +
+          '<circle cx="80" cy="80" r="' + r + '" fill="none" stroke="#E7E2D7" stroke-width="18"></circle>' +
+          circles +
+          '<text x="80" y="72" text-anchor="middle" font-size="10" fill="#5C6B66">总费用</text>' +
+          '<text x="80" y="92" text-anchor="middle" font-size="15" font-weight="700" fill="#17313A">' + Utils.formatCurrency(total || 0) + '</text>' +
+        '</svg>' +
+        '<div class="donut-legend">' + legend + '</div>' +
+      '</div>';
   }
 
-  const issues = PL.spatial.issues;
-  const plan = buildPlanFromIssues(issues, PL.dimensions || window.MockData.room.dimensions);
-  PL.setData('plan', plan);
-  renderPlan(plan, issues);
-};
-
-function buildPlanFromIssues(issues, dims) {
-  const priceTable = {
-    '卫生间防滑改造': { spec: '铺设防滑地砖，湿区摩擦系数≥0.5，接缝防水密封', unitPrice: 3500, materialRatio: 0.55 },
-    '安全扶手安装': { spec: 'L型+一字型组合扶手，承重≥1000N，304不锈钢材质，颜色与墙面对比明显', unitPrice: 1800, materialRatio: 0.35 },
-    '淋浴区干湿分离改造': { spec: '加装挡水条与浴帘/玻璃隔断，实现干湿分离，减少水渍外溅', unitPrice: 2200, materialRatio: 0.45 },
-    '照明改善/感应灯安装': { spec: '卫生间顶灯增亮+马桶区感应夜灯，大面板双控开关', unitPrice: 1200, materialRatio: 0.58 }
-  };
-  const colorMap = { high: '#EF4444', medium: '#F97316', low: '#3B82F6' };
-  const zoneMap = {};
-
-  issues.forEach(issue => {
-    const zoneName = issue.area || zoneNameForIssue(issue.type);
-    if (!zoneMap[zoneName]) zoneMap[zoneName] = [];
-    zoneMap[zoneName].push(issue);
-  });
-
-  const zones = Object.entries(zoneMap).map(([zoneName, zoneIssues], zoneIdx) => {
-    const items = zoneIssues.map(issue => {
-      const price = priceTable[issue.fix] || { spec: '按现场情况定制施工', unitPrice: issue.estimatedCost || 2000, materialRatio: 0.45 };
-      const unitPrice = issue.estimatedCost || price.unitPrice;
-      return {
-        name: issue.fix,
-        spec: price.spec,
-        quantity: 1,
-        unitPrice,
-        subtotal: unitPrice,
-        priority: issue.severity,
-        desc: issue.detail,
-        ref: issue.ref,
-        measuredValue: issue.measuredValue,
-        standardValue: issue.standardValue,
-        materialRatio: price.materialRatio
-      };
-    });
-    const highestPrio = zoneIssues.some(i => i.severity === 'high') ? 'high'
-      : zoneIssues.some(i => i.severity === 'medium') ? 'medium' : 'low';
-    const totalCost = items.reduce((s, item) => s + item.subtotal, 0);
-    return {
-      id: 'zone-' + zoneIdx,
-      name: zoneName,
-      priority: highestPrio,
-      color: colorMap[highestPrio],
-      items,
-      totalCost
-    };
-  });
-
-  const itemTotal = zones.reduce((s, z) => s + z.totalCost, 0);
-  const materialsCost = Math.round(zones.reduce((s, z) => s + z.items.reduce((ss, i) => ss + i.subtotal * i.materialRatio, 0), 0));
-  const laborCost = Math.round(itemTotal * 0.34);
-  const designCost = Math.round(Math.max(1200, itemTotal * 0.12));
-  const managementCost = Math.round(itemTotal * 0.06);
-  const otherCost = Math.round(itemTotal * 0.05);
-  const totalCost = itemTotal + laborCost + designCost + managementCost + otherCost;
-  const subsidyEstimate = Math.min(Math.round(totalCost * 0.5), 20000);
-
-  return {
-    planId: 'PL-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.max(1, zones.length),
-    generatedDate: new Date().toLocaleString('zh-CN'),
-    roomDimensions: dims,
-    overallScore: Math.max(60, 100 - issues.reduce((score, issue) => score + ({ high: 8, medium: 5, low: 3 }[issue.severity] || 4), 0)),
-    zones,
-    materialsCost,
-    laborCost,
-    designCost,
-    managementCost,
-    otherCost,
-    totalCost,
-    subsidyEstimate,
-    finalCost: totalCost - subsidyEstimate,
-    marketAvgCost: Math.round(totalCost * 1.28),
-    timeline: [
-      { step: 1, name: '方案确认', days: 1 },
-      { step: 2, name: '材料采购', days: Math.max(2, Math.ceil(zones.length * 1.1)) },
-      { step: 3, name: '施工准备', days: 1 },
-      { step: 4, name: '改造施工', days: Math.max(5, zones.length * 2 + issues.filter(i => i.severity === 'high').length) },
-      { step: 5, name: '验收交付', days: 1 }
-    ]
-  };
-}
-
-function renderPlan(plan, issues) {
-  clearDynamicPlan();
-  renderHeader(plan);
-  renderIssueSummary(issues);
-  renderPlanItems(plan);
-  renderEquipment(plan);
-  renderCostDonut(plan);
-  renderCostText(plan);
-  renderTimeline(plan);
-}
-
-function renderHeader(plan) {
-  const scoreCircle = document.querySelector('.plan-header__score circle:nth-child(2)');
-  const scoreText = document.querySelector('.plan-header__score text:first-of-type');
-  if (scoreCircle) {
-    const pct = plan.overallScore / 100;
-    const circ = 2 * Math.PI * 35;
-    scoreCircle.setAttribute('stroke-dasharray', (pct * circ) + ' ' + circ);
+  function priorityColor(p) {
+    return p === 'high' ? '#B42318' : (p === 'medium' ? '#B7791F' : '#1F5E4D');
   }
-  if (scoreText) scoreText.textContent = plan.overallScore;
-  const dateP = document.querySelector('.plan-header__info p');
-  if (dateP) dateP.textContent = '方案编号: ' + plan.planId + ' | 生成日期: ' + plan.generatedDate;
-}
+  function priorityFill(p) {
+    return p === 'high' ? '#F7E3E0' : (p === 'medium' ? '#F8EEDC' : '#E7F0EC');
+  }
 
-function renderIssueSummary(issues) {
-  const planItems = document.getElementById('plan-items');
-  if (!planItems) return;
-  const issuesSummary = document.createElement('div');
-  issuesSummary.className = 'plan-issues-summary';
-  issuesSummary.dataset.dynamic = 'true';
-  issuesSummary.innerHTML = '<h3>检测到的适老化问题 (' + issues.length + '个)</h3>' +
-    issues.map(i => '<div class="plan-issue-item plan-issue--' + i.severity + '">' +
-      '<span class="badge badge--' + badgeType(i.severity) + '">' + severityName(i.severity) + '</span> ' +
-      '<strong>' + escapeHtml(i.area) + ' · ' + escapeHtml(i.type) + '</strong>: ' + escapeHtml(i.detail) +
-      ' <span class="text-muted text-sm">[' + escapeHtml(i.ref || '') + ']</span>' +
-      '</div>').join('');
-  planItems.parentNode.insertBefore(issuesSummary, planItems);
-}
+  function renderDiagram(container, plan) {
+    const zones = plan.zones || [];
+    const cols = zones.length <= 1 ? 1 : 2;
+    const rows = Math.max(1, Math.ceil(zones.length / cols));
+    const pad = 18;
+    const top = 50;
+    const W = 420, H = 300;
+    const cellW = (W - pad * (cols + 1)) / cols;
+    const cellH = (H - top - pad * (rows + 1)) / rows;
 
-function renderPlanItems(plan) {
-  const planItems = document.getElementById('plan-items');
-  if (!planItems) return;
-  plan.zones.forEach((zone, zoneIdx) => {
-    const accordion = document.createElement('div');
-    accordion.className = 'accordion__item';
-    accordion.dataset.dynamic = 'true';
-    const trigger = document.createElement('button');
-    trigger.className = 'accordion__trigger';
-    trigger.innerHTML = '<span>' + escapeHtml(zone.name) + '改造 · ' + zone.items.length + '项 · ¥' + zone.totalCost.toLocaleString() + '</span><span class="accordion__arrow">▾</span>';
-    const content = document.createElement('div');
-    content.className = 'accordion__content';
-    const inner = document.createElement('div');
-    inner.className = 'accordion__content-inner';
-
-    zone.items.forEach(item => {
-      const div = document.createElement('div');
-      div.className = 'plan-generated-item';
-      div.innerHTML = '<div class="plan-generated-item__top">' +
-        '<span><strong>' + escapeHtml(item.name) + '</strong><small>' + escapeHtml(item.measuredValue || '') + ' / ' + escapeHtml(item.standardValue || '') + '</small></span>' +
-        '<span><span class="badge badge--' + badgeType(item.priority) + '">' + severityName(item.priority) + '</span> <strong class="text-primary">¥' + item.subtotal.toLocaleString() + '</strong></span></div>' +
-        '<div class="text-sm text-muted">' + escapeHtml(item.spec) + '</div>' +
-        '<div class="plan-generated-item__desc">' + escapeHtml(item.desc) + '</div>' +
-        '<div class="text-sm text-muted">依据：' + escapeHtml(item.ref || '适老化改造通用要求') + '</div>';
-      inner.appendChild(div);
+    let blocks = '';
+    zones.forEach((zone, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = pad + col * (cellW + pad);
+      const y = top + pad + row * (cellH + pad);
+      const topPriority = zone.items.reduce((best, it) => {
+        const rank = { high: 0, medium: 1, low: 2 };
+        return rank[it.priority] < rank[best] ? it.priority : best;
+      }, 'low');
+      const stroke = priorityColor(topPriority);
+      const fill = priorityFill(topPriority);
+      const label = zone.name.length > 6 ? zone.name.slice(0, 6) + '…' : zone.name;
+      const cx = x + cellW / 2;
+      const cy = y + cellH / 2;
+      blocks +=
+        '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + cellW.toFixed(1) + '" height="' + cellH.toFixed(1) + '" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"></rect>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (cy - 4).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="600" fill="#17313A">' + Utils.escapeHtml(label) + '</text>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (cy + 14).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#5C6B66">' + zone.items.length + ' 项改造</text>';
     });
 
-    content.appendChild(inner);
-    accordion.appendChild(trigger);
-    accordion.appendChild(content);
-    trigger.addEventListener('click', () => {
-      accordion.classList.toggle('open');
-      content.style.maxHeight = accordion.classList.contains('open') ? inner.scrollHeight + 'px' : '0';
-    });
-    planItems.appendChild(accordion);
-    if (zoneIdx === 0) trigger.click();
-  });
-}
+    container.innerHTML =
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="改造区域示意">' +
+        '<defs><pattern id="plan-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#E7E2D7" stroke-width="0.6"></path></pattern></defs>' +
+        '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#F7F5F0"></rect>' +
+        '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#plan-grid)"></rect>' +
+        '<text x="' + pad + '" y="24" font-size="11" font-weight="600" fill="#17313A">改造项分布示意（房间内分区）</text>' +
+        '<text x="' + pad + '" y="40" font-size="9.5" fill="#5C6B66">仅示意问题分布，不代表现场测绘户型</text>' +
+        blocks +
+      '</svg>' +
+      '<div class="plan-diagram__legend">' +
+        '<span class="legend-item"><i class="legend-swatch" style="background:#B42318"></i>高风险</span>' +
+        '<span class="legend-item"><i class="legend-swatch" style="background:#B7791F"></i>中风险</span>' +
+        '<span class="legend-item"><i class="legend-swatch" style="background:#1F5E4D"></i>低风险</span>' +
+      '</div>';
+  }
 
-function renderEquipment(plan) {
-  const eqDiv = document.getElementById('plan-equipment');
-  if (!eqDiv) return;
-  const tc = document.createElement('div');
-  tc.className = 'table-container';
-  tc.dataset.dynamic = 'true';
-  const tbl = document.createElement('table');
-  tbl.className = 'table';
-  tbl.innerHTML = '<thead><tr><th>区域</th><th>项目名称</th><th>规格型号</th><th>数量</th><th>单价</th><th>小计</th></tr></thead>';
-  const tbody = document.createElement('tbody');
-  plan.zones.forEach(z => z.items.forEach(item => {
-    const row = document.createElement('tr');
-    row.innerHTML = '<td>' + escapeHtml(z.name) + '</td><td>' + escapeHtml(item.name) + '</td><td>' + escapeHtml(item.spec) + '</td><td>' + item.quantity + '</td><td>¥' + item.unitPrice.toLocaleString() + '</td><td>¥' + item.subtotal.toLocaleString() + '</td>';
-    tbody.appendChild(row);
-  }));
-  const tr = document.createElement('tr');
-  tr.className = 'table__total';
-  tr.innerHTML = '<td colspan="5">合计</td><td>¥' + plan.zones.reduce((s, z) => s + z.totalCost, 0).toLocaleString() + '</td>';
-  tbody.appendChild(tr);
-  tbl.appendChild(tbody);
-  tc.appendChild(tbl);
-  eqDiv.appendChild(tc);
-}
+  window.mount_plan = function () {
+    PL.renderProgress('pipeline-progress');
+    const actions = Utils.$('#plan-actions');
+    const empty = Utils.$('#plan-empty');
+    const content = Utils.$('#plan-content');
+    const spatial = PL.spatial;
 
-function renderCostDonut(plan) {
-  const donut = document.getElementById('cost-donut');
-  if (!donut) return;
-  donut.innerHTML = '';
-  const segs = [
-    { label: '材料费', value: plan.materialsCost, color: '#2563EB' },
-    { label: '人工费', value: plan.laborCost, color: '#F59E0B' },
-    { label: '设计费', value: plan.designCost, color: '#10B981' },
-    { label: '管理/其他', value: plan.managementCost + plan.otherCost, color: '#94A3B8' }
-  ];
-  appendDonut(donut, segs, plan.totalCost);
-}
+    if (!spatial || !spatial.issues || !spatial.issues.length) {
+      actions.innerHTML = '';
+      empty.hidden = false;
+      content.hidden = true;
+      empty.innerHTML =
+        '<div class="empty-state">' +
+          '<h2>还没有可用的空间评估</h2>' +
+          '<p>改造方案由上传与测量页生成的问题清单自动推算。请先完成一次规则评估。</p>' +
+          '<a class="btn btn--primary" href="#/upload">去上传与测量</a>' +
+        '</div>';
+      return;
+    }
 
-function renderCostText(plan) {
-  const total = document.getElementById('plan-total');
-  const final = document.getElementById('plan-final');
-  if (total) total.textContent = '¥' + plan.totalCost.toLocaleString();
-  if (final) final.textContent = '¥' + plan.finalCost.toLocaleString();
-}
+    const plan = PL.plan || Rules.buildPlan(spatial, PL.settings, PL.dimensions);
+    if (!PL.plan) PL.setData('plan', plan);
 
-function renderTimeline(plan) {
-  const timeline = document.getElementById('plan-timeline');
-  if (!timeline) return;
-  timeline.innerHTML = plan.timeline.map(t => '<div class="timeline-step"><div class="timeline-step__dot">' + t.step + '</div><div class="timeline-step__name">' + escapeHtml(t.name) + '</div><div class="timeline-step__days">' + t.days + '天</div></div>').join('');
-  const note = timeline.parentNode.querySelector('p');
-  if (note) note.innerHTML = '预计总工期 <strong>' + plan.timeline.reduce((s, t) => s + t.days, 0) + '个工作日</strong>';
-}
+    empty.hidden = true;
+    content.hidden = false;
 
-function appendDonut(container, segs, total) {
-  const circ = 2 * Math.PI * 70;
-  let offset = 0;
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 200 200');
-  svg.setAttribute('width', '200');
-  svg.setAttribute('height', '200');
-  segs.forEach(seg => {
-    const pct = seg.value / Math.max(total, 1);
-    const dash = pct * circ;
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx', '100'); c.setAttribute('cy', '100'); c.setAttribute('r', '70');
-    c.setAttribute('fill', 'none'); c.setAttribute('stroke', seg.color); c.setAttribute('stroke-width', '30');
-    c.setAttribute('stroke-dasharray', dash + ' ' + circ);
-    c.setAttribute('stroke-dashoffset', -offset);
-    c.setAttribute('transform', 'rotate(-90 100 100)');
-    svg.appendChild(c);
-    offset += dash;
-  });
-  const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-  txt.setAttribute('x', '100'); txt.setAttribute('y', '96'); txt.setAttribute('text-anchor', 'middle');
-  txt.setAttribute('font-size', '14'); txt.setAttribute('font-weight', '700'); txt.setAttribute('fill', '#1E293B');
-  txt.textContent = '¥' + (total / 10000).toFixed(1) + '万';
-  svg.appendChild(txt);
-  container.appendChild(svg);
-  const legend = document.createElement('div');
-  legend.className = 'donut-legend';
-  legend.innerHTML = segs.map(s => '<span><i style="background:' + s.color + '"></i>' + s.label + ' ' + Math.round(s.value / Math.max(total, 1) * 100) + '%</span>').join('');
-  container.appendChild(legend);
-}
+    actions.innerHTML =
+      '<button type="button" class="btn btn--secondary btn--sm" id="plan-export-json">导出项目 JSON</button>' +
+      '<button type="button" class="btn btn--secondary btn--sm" id="plan-copy-summary">复制摘要</button>' +
+      '<button type="button" class="btn btn--primary btn--sm" id="plan-print">打印 / 存为 PDF</button>';
 
-function renderPlanEmptyState() {
-  const container = document.querySelector('#plan-items')?.parentNode || document.querySelector('.container');
-  if (!container) return;
-  clearDynamicPlan();
-  const empty = document.createElement('div');
-  empty.className = 'flow-empty-state';
-  empty.dataset.dynamic = 'true';
-  empty.innerHTML = '<h3>请先上传照片完成空间测量</h3><p>方案页会根据深度图、3D结构和适老化关键信息自动生成个性化改造方案。</p><a href="#/upload" class="btn btn--primary">去上传测量</a>';
-  container.insertBefore(empty, container.firstElementChild?.nextSibling || container.firstChild);
-}
+    Utils.$('#plan-export-json', actions).addEventListener('click', () => { Export.downloadJSON(); });
+    Utils.$('#plan-copy-summary', actions).addEventListener('click', () => { Export.copySummary(); });
+    Utils.$('#plan-print', actions).addEventListener('click', () => { Export.print(); });
 
-function clearDynamicPlan() {
-  document.querySelectorAll('[data-dynamic="true"]').forEach(el => el.remove());
-  const planItems = document.getElementById('plan-items');
-  if (planItems) Array.from(planItems.querySelectorAll('.accordion__item')).forEach(el => el.remove());
-  const eq = document.getElementById('plan-equipment');
-  if (eq) Array.from(eq.querySelectorAll('.table-container')).forEach(el => el.remove());
-}
+    const issueCounts = plan.issueCounts || { total: plan.issues.length, high: 0, medium: 0, low: 0 };
+    const dims = plan.dims || PL.dimensions || {};
+    Utils.$('#plan-title').textContent = '适老化改造方案 · ' + plan.planId;
+    Utils.$('#plan-meta').textContent =
+      '生成日期 ' + Utils.formatDate(plan.createdAt) + ' · 条件：' + Subsidy.settingsLabel(plan.settings);
 
-function zoneNameForIssue(type) {
-  return ({
-    '地面防滑不足': '卫生间',
-    '缺少安全扶手': '卫生间',
-    '淋浴区无隔断': '卫生间',
-    '照明不足': '卫生间'
-  })[type] || '卫生间';
-}
+    Utils.$('#plan-score').innerHTML =
+      '<span class="score__num">' + plan.score + '</span>' +
+      '<span class="score__label">改造优先级得分</span>' +
+      '<span class="score__note">' + Utils.escapeHtml(plan.scoreLabel || '') + '</span>';
 
-function badgeType(severity) {
-  return severity === 'high' ? 'danger' : severity === 'medium' ? 'warning' : 'primary';
-}
+    Utils.$('#plan-metrics').innerHTML = [
+      ['问题总数', issueCounts.total + ' 项'],
+      ['高风险', issueCounts.high + ' 项'],
+      ['中/低风险', (issueCounts.medium + issueCounts.low) + ' 项'],
+      ['房间尺寸', (dims.width != null ? dims.width + ' × ' + dims.depth + ' m' : '—')],
+      ['使用面积', (plan.area != null ? plan.area + ' m²' : '—')],
+      ['补贴条件', (plan.settings && plan.settings.city) || '—']
+    ].map((row) => '<div><dt>' + Utils.escapeHtml(row[0]) + '</dt><dd>' + Utils.escapeHtml(row[1]) + '</dd></div>').join('');
 
-function severityName(severity) {
-  return ({ high: '高风险', medium: '中风险', low: '低风险' })[severity] || '待评估';
-}
+    Utils.$('#plan-room-note').textContent = (PL.photo && PL.photo.source === 'sample')
+      ? '当前改造区域为卫生间示例，按问题所在区域示意'
+      : '当前改造区域依据所填尺寸与规则评估结果示意';
+    renderDiagram(Utils.$('#plan-diagram'), plan);
 
-function escapeHtml(str) {
-  return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s]);
-}
+    Utils.$('#plan-issue-summary').innerHTML = plan.issues.map((issue) => {
+      const cls = Utils.severityClass[issue.severity] || 'low';
+      return (
+        '<div class="issue-row">' +
+          '<div class="issue-row__head">' +
+            '<span class="badge badge--' + cls + '">' + Utils.escapeHtml(issue.severityLabel || '') + '</span>' +
+            '<span class="issue-row__title">' + Utils.escapeHtml(issue.title) + '</span>' +
+          '</div>' +
+          '<p class="issue-row__spec">' + Utils.escapeHtml(issue.area || '') + ' · ' + Utils.escapeHtml(issue.fixName || '') + ' · 参考 ' + Utils.formatCurrency(issue.estimatedCost || 0) + '</p>' +
+          '<div class="issue-row__numbers">' +
+            '<span>实测/估算 <b>' + Utils.escapeHtml(issue.measured || '—') + '</b></span>' +
+            '<span>参考标准 <b>' + Utils.escapeHtml(issue.standard || '—') + '</b></span>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
 
-window.unmount_plan = function () {};
+    Utils.$('#plan-items').innerHTML = (plan.zones || []).map((zone) => {
+      const items = zone.items.map((it) => {
+        const cls = Utils.severityClass[it.priority] || 'low';
+        return (
+          '<div class="plan-item">' +
+            '<div>' +
+              '<p class="plan-item__name">' + Utils.escapeHtml(it.name) + '</p>' +
+              '<p class="plan-item__spec">' + Utils.escapeHtml(it.spec || '') + ' · ' + Utils.escapeHtml(it.title || '') + '</p>' +
+            '</div>' +
+            '<span class="badge badge--' + cls + '">' + Utils.escapeHtml(it.priorityLabel || '') + '</span>' +
+            '<span class="plan-item__price">' + Utils.formatCurrency(it.subtotal || it.unitPrice || 0) + '</span>' +
+          '</div>'
+        );
+      }).join('');
+      return (
+        '<div class="zone-group">' +
+          '<div class="zone-group__head">' +
+            '<span class="zone-group__name">' + Utils.escapeHtml(zone.name) + '</span>' +
+            '<span class="zone-group__sum">小计 ' + Utils.formatCurrency(zone.subtotal || 0) + '</span>' +
+          '</div>' +
+          '<div class="zone-group__body">' + items + '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    renderDonut(Utils.$('#plan-cost-chart'), plan.breakdown || [], plan.totalCost || 0);
+
+    Utils.$('#plan-subsidy-basis').textContent = Subsidy.settingsLabel(plan.settings) + ' · 示例估算';
+    const costRows = [
+      ['项目施工（含材料）', plan.itemsTotal],
+      ['人工费', plan.laborCost],
+      ['设计服务费', plan.designCost],
+      ['项目管理费', plan.managementCost],
+      ['预备费', plan.otherCost]
+    ].map((r) => '<div class="cost-row"><span>' + Utils.escapeHtml(r[0]) + '</span><span>' + Utils.formatCurrency(r[1] || 0) + '</span></div>').join('');
+    Utils.$('#plan-cost-summary').innerHTML =
+      costRows +
+      '<div class="cost-row cost-row--total"><span>改造总费用</span><span>' + Utils.formatCurrency(plan.totalCost || 0) + '</span></div>' +
+      '<div class="cost-row cost-row--subsidy"><span>预计补贴（示例规则）</span><span>− ' + Utils.formatCurrency(plan.subsidyEstimate || 0) + '</span></div>' +
+      '<div class="cost-row cost-row--selfpay"><span>预计自付</span><span>' + Utils.formatCurrency(plan.selfPay || 0) + '</span></div>' +
+      '<p class="form-hint">' + Utils.escapeHtml((plan.subsidy && plan.subsidy.ruleNote) || '补贴按示例规则估算，以当地审核为准。') + '</p>';
+
+    const totalDays = (plan.timeline || []).reduce((s, t) => s + (t.days || 0), 0);
+    Utils.$('#plan-timeline-note').textContent = '共约 ' + totalDays + ' 天（示例工期）';
+    Utils.$('#plan-timeline').innerHTML = (plan.timeline || []).map((t) => (
+      '<li>' +
+        '<div>' +
+          '<p class="timeline__name">' + Utils.escapeHtml(t.name) + '</p>' +
+          '<p class="timeline__desc">' + Utils.escapeHtml(t.desc || '') + '</p>' +
+        '</div>' +
+        '<span class="timeline__days">约 ' + (t.days || 0) + ' 天</span>' +
+      '</li>'
+    )).join('');
+  };
+
+  window.unmount_plan = function () {};
+})();

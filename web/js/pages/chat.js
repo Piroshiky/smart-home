@@ -1,187 +1,220 @@
-/* === AI Chat Page JS ===
- * Contextual assistant based on the latest Pipeline analysis. */
+/* 方案答疑页：基于当前流程数据的规则问答（不调用大模型） */
+(function () {
+  const STORAGE_KEY = 'kuaida-chat-v1';
+  let replyTimer = null;
+  let sending = false;
+  let messages = [];
 
-window.mount_chat = function () {
-  const PL = window.Pipeline;
-  const messagesContainer = document.getElementById('chat-messages');
-  const quickRepliesContainer = document.getElementById('chat-quick');
-  const chatInput = document.getElementById('chat-input');
-  const chatSendBtn = document.getElementById('chat-send');
-
-  PL.renderProgress('pipeline-progress');
-  updateContextCard();
-  initChat();
-
-  function initChat() {
-    addMessage('ai', buildWelcomeMessage());
-    buildQuickReplies().forEach(reply => {
-      const chip = createEl('button', {
-        className: 'chat-quick-chip',
-        textContent: reply,
-        onClick: () => sendMessage(reply)
-      });
-      quickRepliesContainer.appendChild(chip);
-    });
-  }
-
-  function buildWelcomeMessage() {
-    const dims = PL.dimensions;
-    const issues = PL.spatial?.issues || [];
-    if (!dims || issues.length === 0) {
-      return '您好，我是快搭适老化改造助手小安。请先上传房间照片完成空间测量，我就能结合深度图、3D结构和适老化标准，为您生成专属改造建议。';
+  function loadMessages() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data)) return null;
+      return data.filter((m) => m && (m.role === 'user' || m.role === 'ai') && typeof m.text === 'string').slice(-40);
+    } catch (err) {
+      return null;
     }
-    const topIssues = issues.slice(0, 3).map(i => i.area + '的' + i.type).join('、');
-    return '您好，我已读取本次上传照片的分析结果：空间约 <strong>' + dims.area.toFixed(2) + 'm²</strong>，尺寸为 <strong>' + dims.width + '×' + dims.depth + '×' + dims.height + 'm</strong>。当前识别到 <strong>' + issues.length + '</strong> 个适老化问题，优先关注 ' + escapeHtml(topIssues) + '。您可以继续补充老人身体情况、预算范围或改造偏好，我会把这些需求合并进方案。';
+  }
+  function saveMessages() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40)));
+    } catch (err) { /* ignore quota */ }
   }
 
-  function buildQuickReplies() {
-    const issues = PL.spatial?.issues || [];
-    if (issues.length === 0) return ['我该先上传什么照片？', '适老化改造看哪些指标？', '怎么生成报价？'];
-    return ['按风险排序说明', '生成全屋改造建议', '预算控制在2万元内', '老人行动不便怎么改'];
+  function currentPlan() {
+    if (!PL.spatial || !PL.spatial.issues || !PL.spatial.issues.length) return null;
+    return PL.plan || Rules.buildPlan(PL.spatial, PL.settings, PL.dimensions);
   }
 
-  function addMessage(type, text) {
-    const now = new Date();
-    const time = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
-    const msg = createEl('div', { className: 'chat-msg chat-msg--' + type });
-    const avatar = createEl('div', { className: 'chat-msg__avatar', textContent: type === 'ai' ? '小安' : '我' });
-    const bubble = createEl('div', { className: 'chat-msg__bubble', innerHTML: text });
-    const timeEl = createEl('div', { className: 'chat-msg__time', textContent: time });
-    msg.appendChild(avatar);
-    const wrapper = createEl('div');
-    wrapper.appendChild(bubble);
-    wrapper.appendChild(timeEl);
-    msg.appendChild(wrapper);
-    messagesContainer.appendChild(msg);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
-    return msg;
+  function welcomeText() {
+    if (!PL.spatial) {
+      return '你好，我是规则问答助手（不调用 AI 模型）。当前还没有空间评估数据。请先到“上传与测量”页选择示例照片或上传照片，填写尺寸并开始规则评估；完成后我可以围绕问题清单、改造方案和预算回答问题。';
+    }
+    const dims = PL.dimensions || {};
+    const count = (PL.spatial.issues || []).length;
+    return '你好，已读取当前流程数据：房间 ' + (dims.width || '—') + ' × ' + (dims.depth || '—') + ' m（约 ' + (PL.spatial.area || '—') + ' m²），规则评估给出 ' + count + ' 项提示问题，补贴条件为 ' + Subsidy.settingsLabel(PL.settings) + '。你可以问我补贴后自付、优先改造项、费用构成、3D 户型说明等。';
   }
 
-  function showTyping() {
-    const typing = createEl('div', { className: 'chat-msg chat-msg--ai' });
-    const avatar = createEl('div', { className: 'chat-msg__avatar', textContent: '小安' });
-    const dots = createEl('div', { className: 'chat-msg__bubble' });
-    const typingDots = createEl('div', { className: 'chat-typing' });
-    for (let i = 0; i < 3; i++) typingDots.appendChild(createEl('span'));
-    dots.appendChild(typingDots);
-    typing.appendChild(avatar);
-    typing.appendChild(dots);
-    messagesContainer.appendChild(typing);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
-    return typing;
-  }
+  function answerQuestion(raw) {
+    const q = String(raw || '').trim();
+    const text = q.toLowerCase();
+    const has = (words) => words.some((w) => text.indexOf(w) >= 0);
+    const plan = currentPlan();
 
-  function getAIResponse(userInput) {
-    const input = userInput.toLowerCase();
-    const dims = PL.dimensions;
-    const issues = PL.spatial?.issues || [];
-    const plan = PL.plan;
-    const budget = PL.budget;
-
-    if (!dims || issues.length === 0) {
-      return '目前还没有空间分析结果。建议先到“上传测量”页面上传客厅、卫生间、过道等照片；系统会先生成深度图和3D模型，再提取过道宽度、门槛高差、卫浴布局、墙体承重条件和家具摆放等关键信息。';
+    if (has(['你好', '您好', 'hi', 'hello'])) {
+      return '你好。我会根据当前上传与测量页的数据回答；如果还没评估，请先去上传页完成一次规则评估。';
+    }
+    if (has(['谢谢', '感谢', '明白', '知道了'])) {
+      return '不客气。所有结果都是规则估算或演示示例，实际改造与补贴请以现场复核和当地审核为准。';
+    }
+    if (has(['3d', '三维', '户型', '模型', '平面图'])) {
+      return '3D 户型页使用预置的三套示例户型模板（两室一厅、两室两厅、一室一厅），用于展示平面图转 3D 的效果，与当前上传的评估数据相互独立。上传 2D 户型图只用于并排对照，不会自动生成新的三维模型。';
+    }
+    if (has(['照片', '识别', 'ai', '深度', '图像', '真实'])) {
+      return '当前版本不调用真实 AI 或深度估计模型。照片只用于计算明暗与边缘特征的示意图；房间类型、尺寸、面积由你填写，问题项由通行宽度、高差、净空、照度等规则公式生成，属于校赛演示。';
+    }
+    if (has(['数据', '隐私', '服务器', '上传', '保存', '清除', 'localstorage'])) {
+      return '不会上传服务器。照片、尺寸、问题、方案和预算只保存在当前浏览器的 localStorage 中；在上传页可以一键清空流程数据，在政策页可以重置对话。';
     }
 
-    if (includesAny(input, ['风险', '排序', '问题', '隐患'])) {
-      return '本次识别的风险优先级如下：<br>' + issues.map((i, idx) =>
-        (idx + 1) + '. <strong>' + escapeHtml(i.area) + ' · ' + escapeHtml(i.type) + '</strong>（' + severityName(i.severity) + '）：' +
-        escapeHtml(i.measuredValue) + '，标准参考 ' + escapeHtml(i.standardValue) + '。建议措施：' + escapeHtml(i.fix) + '。'
-      ).join('<br>');
-    }
-
-    if (includesAny(input, ['预算', '报价', '钱', '费用', '2万', '20000'])) {
-      const total = budget?.totalCost || plan?.totalCost;
-      const selfPay = budget?.selfPay || plan?.finalCost;
-      if (total) {
-        return '按当前方案估算，总报价约 <strong>' + formatCurrency(total) + '</strong>，补贴后自付约 <strong>' + formatCurrency(selfPay) + '</strong>。如果要控制在2万元内，建议优先保留门槛处理、卫浴无障碍、防滑和扶手，把智能设备与局部柜体优化放到第二阶段。';
+    if (!plan) {
+      if (has(['补贴', '政策', '申请', '条件', '年龄'])) {
+        const rule = Subsidy.getRule(PL.settings.city);
+        return '当前还没有空间评估，但可以先看条件估算：' + Subsidy.settingsLabel(PL.settings) + '，所属城市示例规则为 ' + ((rule && rule.note) || '—') + ' 可以在“政策查询”页按总费用计算补贴。';
       }
-      const rough = issues.reduce((s, i) => s + (i.estimatedCost || 0), 0);
-      return '根据已识别问题，直接改造项目粗估约 <strong>' + formatCurrency(rough) + '</strong>，生成“改造方案”后会自动叠加人工、设计、管理和补贴估算，形成完整报价。';
+      return '当前还没有空间评估数据。请先到“上传与测量”页选择示例照片或上传照片，填写房间宽、深、层高并点击“开始规则评估”，之后我才能结合问题清单、方案和预算回答。';
     }
 
-    if (includesAny(input, ['全屋', '方案', '建议', '怎么改', '行动不便', '老人'])) {
-      const high = issues.filter(i => i.severity === 'high');
-      const medium = issues.filter(i => i.severity === 'medium');
-      return '建议采用“安全刚需优先”的全屋策略：<br>' +
-        '1. 先处理高风险项：' + (high.map(i => escapeHtml(i.fix)).join('、') || '暂无高风险项') + '。<br>' +
-        '2. 再处理支撑与照护项：' + (medium.map(i => escapeHtml(i.fix)).join('、') || '按老人行动能力配置扶手和照明') + '。<br>' +
-        '3. 结合老人习惯预留护理空间，特别是卫生间、床边到卫生间路径和客厅主要通道。当前空间尺寸为 ' + dims.width + '×' + dims.depth + 'm，方案页会把这些问题自动转成点位和材料清单。';
+    const budget = PL.budget || Rules.buildBudget(plan);
+    const settings = plan.settings || PL.settings;
+
+    if (has(['补贴', '政策', '申请', '比例', '条件', '年龄'])) {
+      return '按当前条件（' + Subsidy.settingsLabel(settings) + '）的示例规则，总费用 ' + Utils.formatCurrency(budget.total) + ' 预计补贴 ' + Utils.formatCurrency(budget.subsidyAmount) + '，预计自付 ' + Utils.formatCurrency(budget.selfPay) + '。' + ((budget.subsidy && budget.subsidy.ruleNote) || '') + ' 政策页可以查看演示条目与更多地区规则，实际以当地审核为准。';
+    }
+    if (has(['预算', '报价', '费用', '钱', '自付', '付款', '总价', '多少'])) {
+      return '当前方案总费用 ' + Utils.formatCurrency(budget.total) + '，其中项目施工（含材料）' + Utils.formatCurrency(plan.itemsTotal) + '、人工费 ' + Utils.formatCurrency(plan.laborCost) + '、设计服务费 ' + Utils.formatCurrency(plan.designCost) + '、项目管理费 ' + Utils.formatCurrency(plan.managementCost) + '、预备费 ' + Utils.formatCurrency(plan.otherCost) + '。按示例规则预计补贴 ' + Utils.formatCurrency(budget.subsidyAmount) + '，预计自付 ' + Utils.formatCurrency(budget.selfPay) + '。可在“预算报价”页查看明细与付款节点。';
+    }
+    if (has(['先改', '优先', '顺序', '先做', '哪一项', '从哪'])) {
+      const sorted = plan.issues.slice().sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.severity] - { high: 0, medium: 1, low: 2 }[b.severity]));
+      const top = sorted.slice(0, 3).map((it, i) => (i + 1) + '. [' + (it.severityLabel || it.severity) + '] ' + it.title + '（' + it.area + '）：' + it.fixName + '，约 ' + Utils.formatCurrency(it.estimatedCost)).join('\n');
+      return '建议优先处理高风险项，再处理中低风险项。当前排在前面的项目：\n' + top;
+    }
+    if (has(['问题', '风险', '隐患', '哪里', '缺陷', '检查'])) {
+      const list = plan.issues.map((it, i) => (i + 1) + '. [' + (it.severityLabel || it.severity) + '] ' + it.title + '（' + (it.area || '') + '）：实测/估算 ' + (it.measured || '—') + '，参考 ' + (it.standard || '—')).join('\n');
+      return '规则评估共识别 ' + plan.issues.length + ' 项提示：\n' + list + '\n如需更细说明，可以继续问其中某一项。';
+    }
+    if (has(['方案', '改造', '怎么改', '建议', '清单', '做什么'])) {
+      const zones = plan.zones.map((z) => z.name + '：' + z.items.map((it) => it.title).join('、') + '（小计 ' + Utils.formatCurrency(z.subtotal) + '）').join('\n');
+      return '当前改造方案按区域汇总：\n' + zones + '\n共计 ' + Utils.formatCurrency(plan.totalCost) + '，施工周期约 ' + plan.timeline.reduce((s, t) => s + t.days, 0) + ' 天（示例工期）。可在“改造方案”页查看完整清单并导出摘要。';
     }
 
-    if (includesAny(input, ['扶手', '墙体', '承重'])) {
-      const wall = issues.find(i => i.type.includes('墙体') || i.fix.includes('扶手'));
-      return wall
-        ? '关于扶手和墙体：系统识别结果为 <strong>' + escapeHtml(wall.measuredValue) + '</strong>。' + escapeHtml(wall.detail) + '施工前应复核墙体基层，优先固定在可靠构造层，必要时做加固后再安装扶手。'
-        : '当前没有明显墙体承重风险，但扶手仍建议按老人行动路线布置，并在卫生间、过道、床边这些起身和转身点优先安装。';
+    const issueKeywords = ['扶手', '门槛', '高差', '过道', '照明', '灯光', '净空', '承重', '墙体', '防滑', '淋浴'];
+    const hit = issueKeywords.find((k) => text.indexOf(k) >= 0);
+    if (hit) {
+      const matched = plan.issues.filter((it) => (it.title + it.fixName + (it.spec || '') + (it.area || '')).indexOf(hit) >= 0);
+      if (matched.length) {
+        return matched.map((it) => '[' + (it.severityLabel || it.severity) + '] ' + it.title + '（' + it.area + '）：实测/估算 ' + (it.measured || '—') + '，参考标准 ' + (it.standard || '—') + '。建议改造：' + it.fixName + '，示例费用 ' + Utils.formatCurrency(it.estimatedCost) + '。' + (it.spec || '')).join('\n');
+      }
+      return '当前规则评估的问题清单里没有直接匹配“' + hit + '”的项目；可以问我“主要问题有哪些”查看全部提示。';
     }
 
-    return '我会基于当前上传案例回答：房间约 ' + dims.area.toFixed(2) + 'm²，已识别 ' + issues.length + ' 个适老化问题。您可以问我“风险排序”“预算怎么压缩”“卫生间怎么改”“扶手安装在哪里”等，我会直接引用本次测量结果。';
+    if (has(['房间', '尺寸', '面积', '多大'])) {
+      const m = PL.spatial.metrics || {};
+      return '当前房间按你填写的尺寸为 ' + (PL.dimensions.width || '—') + ' × ' + (PL.dimensions.depth || '—') + ' × ' + (PL.dimensions.height || '—') + ' m，面积约 ' + (PL.spatial.area || '—') + ' m²。规则估算过道宽 ' + (m.corridorWidth != null ? m.corridorWidth.toFixed(2) + ' m' : '—') + '、卫浴净空 ' + (m.bathroomClearance != null ? m.bathroomClearance.toFixed(2) + ' m' : '—') + '。';
+    }
+    return '我可以基于当前数据回答这些问题：补贴后自付多少、主要问题与优先级、方案里改了什么、某一项改造费用、3D 户型怎么用、照片如何评估。你也可以直接问“主要问题有哪些”或“先改哪一项”。';
   }
 
-  function sendMessage(text) {
-    if (!text || !text.trim()) return;
-    text = text.trim();
-    quickRepliesContainer.innerHTML = '';
-    addMessage('user', escapeHtml(text));
-    const typing = showTyping();
-    setTimeout(() => {
-      typing.remove();
-      addMessage('ai', getAIResponse(text));
-    }, 600 + Math.random() * 500);
-    chatInput.value = '';
-    chatInput.style.height = 'auto';
+  function renderMessages(list) {
+    list.innerHTML = messages.map((m) => {
+      const role = m.role === 'user' ? '你' : '规则助手';
+      return '<div class="chat-msg chat-msg--' + (m.role === 'user' ? 'user' : 'ai') + '">' +
+        '<span class="chat-msg__role">' + role + '</span>' +
+        '<div class="chat-msg__bubble">' + Utils.escapeHtml(m.text).replace(/\n/g, '<br>') + '</div>' +
+      '</div>';
+    }).join('');
+    list.scrollTop = list.scrollHeight;
   }
 
-  chatSendBtn.addEventListener('click', () => sendMessage(chatInput.value));
-  chatInput.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+  function renderContext() {
+    const el = Utils.$('#chat-context-list');
+    const plan = PL.plan;
+    const spatial = PL.spatial;
+    const rows = [];
+    rows.push(['评估状态', spatial ? '已完成（规则估算）' : '尚未评估']);
+    if (spatial) {
+      rows.push(['房间尺寸', (PL.dimensions.width || '—') + ' × ' + (PL.dimensions.depth || '—') + ' m']);
+      rows.push(['使用面积', (spatial.area != null ? spatial.area + ' m²' : '—')]);
+      rows.push(['问题数量', ((spatial.issues || []).length) + ' 项']);
+    }
+    rows.push(['补贴条件', Subsidy.settingsLabel(PL.settings)]);
+    if (plan) {
+      rows.push(['方案总费用', Utils.formatCurrency(plan.totalCost || 0)]);
+      rows.push(['预计补贴', Utils.formatCurrency(plan.subsidyEstimate || 0)]);
+      rows.push(['预计自付', Utils.formatCurrency(plan.selfPay || 0)]);
+    }
+    el.innerHTML = rows.map((r) => '<div><dt>' + Utils.escapeHtml(r[0]) + '</dt><dd>' + Utils.escapeHtml(r[1]) + '</dd></div>').join('');
+  }
+
+  window.mount_chat = function () {
+    PL.renderProgress('pipeline-progress');
+    const $ = Utils.$;
+    const messagesEl = $('#chat-messages');
+    const form = $('#chat-form');
+    const input = $('#chat-input');
+    const sendBtn = $('#chat-send');
+    const quickEl = $('#chat-quick');
+    const resetBtn = $('#chat-reset');
+
+    renderContext();
+
+    const stored = loadMessages();
+    messages = stored && stored.length ? stored : [{ role: 'ai', text: welcomeText() }];
+    if (!stored || !stored.length) saveMessages();
+    renderMessages(messagesEl);
+
+    const chips = ['补贴后要付多少？', '主要问题有哪些？', '先改哪一项？', '3D 户型怎么用？'];
+    quickEl.innerHTML = chips.map((c) => '<button type="button" class="chat-chip" data-chip="' + Utils.escapeHtml(c) + '">' + Utils.escapeHtml(c) + '</button>').join('');
+
+    const appendAndReply = (text) => {
+      const value = String(text || '').trim();
+      if (!value || sending) return;
+      sending = true;
+      sendBtn.disabled = true;
+      messages.push({ role: 'user', text: value });
+      saveMessages();
+      renderMessages(messagesEl);
+      replyTimer = setTimeout(() => {
+        replyTimer = null;
+        messages.push({ role: 'ai', text: answerQuestion(value) });
+        saveMessages();
+        renderMessages(messagesEl);
+        sending = false;
+        sendBtn.disabled = false;
+        input.focus();
+      }, 320);
+    };
+
+    const onSubmit = (e) => {
       e.preventDefault();
-      sendMessage(this.value);
+      appendAndReply(input.value);
+      input.value = '';
+    };
+    form.addEventListener('submit', onSubmit);
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit ? form.requestSubmit() : onSubmit(new Event('submit', { cancelable: true }));
+      }
+    };
+    input.addEventListener('keydown', onKeyDown);
+
+    const onQuickClick = (e) => {
+      const chip = e.target.closest('[data-chip]');
+      if (chip) appendAndReply(chip.dataset.chip);
+    };
+    quickEl.addEventListener('click', onQuickClick);
+
+    const onReset = () => {
+      if (replyTimer) { clearTimeout(replyTimer); replyTimer = null; }
+      sending = false;
+      sendBtn.disabled = false;
+      messages = [{ role: 'ai', text: welcomeText() }];
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignore */ }
+      saveMessages();
+      renderMessages(messagesEl);
+      showToast('对话已重置');
+    };
+    resetBtn.addEventListener('click', onReset);
+  };
+
+  window.unmount_chat = function () {
+    if (replyTimer) {
+      clearTimeout(replyTimer);
+      replyTimer = null;
     }
-  });
-  chatInput.addEventListener('input', function () {
-    this.style.height = 'auto';
-    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
-  });
-
-  function updateContextCard() {
-    const dims = PL.dimensions;
-    const issues = PL.spatial?.issues || [];
-    const typeEl = document.querySelector('.chat-context__room-type');
-    const areaEl = document.querySelector('.chat-context__area');
-    const dimsEl = document.querySelector('.chat-context__dims');
-    const confEl = document.querySelector('.chat-context__confidence');
-    const note = document.querySelector('.chat-context p');
-    if (!dims) {
-      if (typeEl) typeEl.textContent = '暂无测量数据';
-      if (areaEl) areaEl.textContent = '--';
-      if (dimsEl) dimsEl.textContent = '请先上传照片';
-      if (confEl) confEl.textContent = '等待AI识别';
-      if (note) note.textContent = '上传照片后，我会结合深度图、3D模型和适老化规范提供建议。';
-      return;
-    }
-    if (typeEl) typeEl.textContent = '客厅 / 居家空间';
-    if (areaEl) areaEl.textContent = dims.area.toFixed(2) + ' m²';
-    if (dimsEl) dimsEl.textContent = dims.width + 'm × ' + dims.depth + 'm × ' + dims.height + 'm';
-    if (confEl) confEl.textContent = 'AI识别置信度 ' + Math.round((PL.depth?.confidence || 0.93) * 100) + '% · 问题 ' + issues.length + ' 项';
-    if (note) note.textContent = 'AI助手会结合本次空间数据、识别问题、国家适老化标准和您的主观需求生成建议。';
-  }
-
-  function includesAny(input, words) {
-    return words.some(w => input.includes(w));
-  }
-
-  function severityName(severity) {
-    return ({ high: '高风险', medium: '中风险', low: '低风险' })[severity] || '待评估';
-  }
-
-  function escapeHtml(str) {
-    return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s]);
-  }
-
-  window._chatSendHandler = sendMessage;
-};
-
-window.unmount_chat = function () {
-  window._chatSendHandler = null;
-};
+    sending = false;
+  };
+})();

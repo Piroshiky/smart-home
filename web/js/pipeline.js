@@ -1,195 +1,164 @@
-/* === Pipeline Data Store ===
- * Unified data object flowing through all 6 stages:
- * Photo -> Depth -> 3D -> Spatial Metrics -> Renovation Plan -> Budget Quote
- * Each stage reads previous output + writes its own results. */
-
+/* ============================================================
+   流程数据：全站唯一数据源（本机 localStorage）
+   阶段：照片 → 尺寸 → 空间评估 → 方案 → 预算
+   ============================================================ */
 (function () {
-  const STORAGE_KEY = 'kuaida-pipeline-v1';
-  const DATA_KEYS = ['photo', 'dimensions', 'depth', '3d', 'spatial', 'plan', 'budget'];
+  const STORAGE_KEY = 'kuaida-pipeline-v2';
+  const STEPS = [
+    { key: 'photo', label: '上传照片' },
+    { key: 'dimensions', label: '填写尺寸' },
+    { key: 'spatial', label: '空间评估' },
+    { key: 'plan', label: '改造方案' },
+    { key: 'budget', label: '预算测算' }
+  ];
+  const KEYS = STEPS.map(function (s) { return s.key; });
+  const DEFAULT_SETTINGS = {
+    province: '浙江省',
+    city: '杭州市',
+    ageGroup: '60-79',
+    houseType: '商品房',
+    scope: '局部'
+  };
 
-  window.PipelineData = {
-    _currentStep: 0,
-    _storageKey: STORAGE_KEY,
-    _steps: [
-      { key: 'photo',   label: '上传照片', icon: '📷' },
-      { key: 'depth',   label: '深度估计', icon: '🔍' },
-      { key: '3d',      label: '3D重建', icon: '🧊' },
-      { key: 'spatial', label: '关键信息', icon: '📐' },
-      { key: 'plan',    label: '改造方案', icon: '📋' },
-      { key: 'budget',  label: '预算报价', icon: '💰' }
-    ],
-
+  const PL = {
     photo: null,
     dimensions: null,
-    depth: null,
-    '3d': null,
     spatial: null,
     plan: null,
     budget: null,
-
-    get step() { return this._currentStep; },
-    get totalSteps() { return this._steps.length; },
-    get completedSteps() { return this._steps.filter(s => this.hasData(s.key)); },
+    settings: Object.assign({}, DEFAULT_SETTINGS),
+    _listeners: new Set(),
 
     init() {
-      this.restore();
-      this._notify();
-    },
-
-    restore() {
       try {
-        const raw = window.localStorage && localStorage.getItem(this._storageKey);
-        if (!raw) return false;
-        const saved = JSON.parse(raw);
-        DATA_KEYS.forEach(key => {
-          if (Object.prototype.hasOwnProperty.call(saved, key)) this[key] = saved[key];
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        KEYS.forEach((key) => {
+          if (data && data[key]) this[key] = data[key];
         });
-        this._currentStep = Number.isFinite(saved._currentStep) ? saved._currentStep : this._inferStep();
-        this._syncMockDimensions();
-        this._syncDepthAnalysis();
-        return true;
+        if (data && data.settings) this.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
       } catch (err) {
-        console.warn('Pipeline restore failed:', err);
-        return false;
+        console.warn('[pipeline] restore failed:', err);
       }
     },
 
     persist() {
+      const payload = { settings: this.settings };
+      KEYS.forEach((key) => { payload[key] = this[key]; });
       try {
-        if (!window.localStorage) return;
-        const payload = { _currentStep: this._currentStep };
-        DATA_KEYS.forEach(key => { payload[key] = this[key]; });
-        localStorage.setItem(this._storageKey, JSON.stringify(payload));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       } catch (err) {
-        // Large uploaded photos can exceed localStorage. Keep the live flow usable.
+        // 配额不足时移除体积最大的图片数据后重试
         try {
-          const compact = { _currentStep: this._currentStep };
-          DATA_KEYS.forEach(key => { compact[key] = this[key]; });
-          if (compact.photo && compact.photo.dataURL) compact.photo = { ...compact.photo, dataURL: null, persistedPreview: false };
-          if (compact.depth && compact.depth.depthMapURL) compact.depth = { ...compact.depth, depthMapURL: null };
-          localStorage.setItem(this._storageKey, JSON.stringify(compact));
-        } catch (innerErr) {
-          console.warn('Pipeline persist failed:', innerErr);
+          const slim = JSON.parse(JSON.stringify(payload));
+          if (slim.photo) { delete slim.photo.dataURL; delete slim.photo.objectURL; }
+          if (slim.spatial) delete slim.spatial.featureURL;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+        } catch (err2) {
+          console.warn('[pipeline] persist failed:', err2);
         }
       }
     },
 
     reset() {
-      DATA_KEYS.forEach(key => { this[key] = null; });
-      this._currentStep = 0;
-      try { localStorage.removeItem(this._storageKey); } catch (err) {}
-      this._notify();
+      KEYS.forEach((key) => { this[key] = null; });
+      this.persist();
+      this.notify();
     },
 
-    clearAfter(stepKey) {
-      const idx = this._steps.findIndex(s => s.key === stepKey);
+    setSettings(patch) {
+      this.settings = Object.assign({}, this.settings, patch || {});
+      this.plan = null;
+      this.budget = null;
+      this.persist();
+      this.notify();
+    },
+
+    setData(key, data) {
+      const idx = KEYS.indexOf(key);
       if (idx < 0) return;
-      for (let i = idx + 1; i < this._steps.length; i++) this[this._steps[i].key] = null;
-      this._currentStep = Math.min(this._currentStep, idx);
+      for (let i = idx + 1; i < KEYS.length; i++) this[KEYS[i]] = null;
+      this[key] = data;
       this.persist();
-      this._notify();
+      this.notify();
+      return data;
     },
 
-    advance() {
-      if (this._currentStep < this._steps.length - 1) this._currentStep++;
+    clearAfter(key) {
+      const idx = KEYS.indexOf(key);
+      if (idx < 0) return;
+      for (let i = idx + 1; i < KEYS.length; i++) this[KEYS[i]] = null;
       this.persist();
-      this._notify();
+      this.notify();
     },
 
-    goTo(n) {
-      const capped = Math.max(0, Math.min(this._steps.length - 1, n));
-      this._currentStep = Math.min(capped, this._maxReachableStep());
-      this.persist();
-      this._notify();
-    },
-
-    setData(stepKey, data) {
-      this[stepKey] = data;
-      const next = this._maxReachableStep();
-      if (next > this._currentStep) this._currentStep = next;
-      this._syncMockDimensions();
-      this._syncDepthAnalysis();
-      this.persist();
-      this._notify();
-    },
-
-    getData(stepKey) {
-      return this[stepKey];
-    },
-
-    hasData(stepKey) {
-      return this[stepKey] !== null && this[stepKey] !== undefined;
+    hasData(key) {
+      return !!this[key];
     },
 
     hasMinimumAnalysis() {
-      return this.hasData('photo') && this.hasData('depth') && this.hasData('spatial');
+      return !!(this.photo && this.dimensions && this.spatial);
     },
 
-    getStepLabel(n) { return this._steps[n]?.label || ''; },
-    getStepIcon(n) { return this._steps[n]?.icon || ''; },
-
-    renderProgress(containerId) {
-      const el = document.getElementById(containerId);
-      if (!el) return;
-      let html = '<div class="pipeline-bar">';
-      for (let i = 0; i < this._steps.length; i++) {
-        const s = this._steps[i];
-        const done = this._isStepDone(i);
-        const active = i === this._currentStep;
-        const cls = done ? 'pipeline-step--done' : active ? 'pipeline-step--active' : '';
-        html += '<span class="pipeline-step ' + cls + '" title="' + s.label + '">';
-        html += '<span class="pipeline-step__dot">' + (done ? '✓' : s.icon) + '</span>';
-        html += '<span class="pipeline-step__label">' + s.label + '</span>';
-        html += '</span>';
-        if (i < this._steps.length - 1) html += '<span class="pipeline-connector' + (done ? ' pipeline-connector--done' : '') + '"></span>';
-      }
-      html += '</div>';
-      el.innerHTML = html;
-    },
-
-    _onChange: null,
-    onChange(fn) { this._onChange = fn; },
-
-    _notify() {
-      const el = document.getElementById('pipeline-progress');
-      if (el) this.renderProgress('pipeline-progress');
-      if (this._onChange) this._onChange(this._currentStep);
-    },
-
-    _inferStep() {
-      return this._maxReachableStep();
-    },
-
-    _isStepDone(idx) {
-      for (let i = 0; i <= idx; i++) {
-        if (!this.hasData(this._steps[i].key)) return false;
+    isReachable(idx) {
+      for (let i = 0; i < idx; i++) {
+        if (!this[KEYS[i]]) return false;
       }
       return true;
     },
 
-    _maxReachableStep() {
-      for (let i = 0; i < this._steps.length; i++) {
-        if (!this.hasData(this._steps[i].key)) return i;
+    _leadingComplete() {
+      let count = 0;
+      for (let i = 0; i < KEYS.length; i++) {
+        if (this[KEYS[i]] && this.isReachable(i)) count++;
+        else break;
       }
-      return this._steps.length - 1;
+      return count;
     },
 
-    _syncMockDimensions() {
-      if (!window.MockData || !this.dimensions) return;
-      window.MockData.room.dimensions = { ...this.dimensions };
+    renderProgress(targetId) {
+      const target = document.getElementById(targetId || 'pipeline-progress');
+      if (!target) return;
+      const complete = this._leadingComplete();
+      let html = '<ol class="pipeline-bar">';
+      STEPS.forEach(function (step, i) {
+        if (i > 0) html += '<span class="pipeline-connector" aria-hidden="true"></span>';
+        const done = i < complete;
+        const active = i === complete;
+        html +=
+          '<li class="pipeline-step' + (done ? ' is-done' : '') + (active ? ' is-active' : '') + '"' +
+          (active ? ' aria-current="step"' : '') + '>' +
+            '<span class="pipeline-step__num">' + String(i + 1).padStart(2, '0') + '</span>' +
+            '<span>' + Utils.escapeHtml(step.label) + '</span>' +
+          '</li>';
+      });
+      html += '</ol>';
+      target.innerHTML = html;
     },
 
-    _syncDepthAnalysis() {
-      if (!this.depth && !this.spatial) return;
-      window.DepthAnalysis = {
-        ...(window.DepthAnalysis || {}),
-        ...(this.depth || {}),
-        dimensions: this.dimensions,
-        spatialMetrics: this.spatial?.metrics || this.spatial
-      };
+    onChange(fn) {
+      if (typeof fn !== 'function') return function () {};
+      this._listeners.add(fn);
+      return () => this._listeners.delete(fn);
+    },
+
+    notify() {
+      this.renderProgress('pipeline-progress');
+      this._listeners.forEach(function (fn) {
+        try { fn(); } catch (err) { console.error('[pipeline] listener failed:', err); }
+      });
+    },
+
+    snapshot() {
+      const out = { settings: Object.assign({}, this.settings) };
+      KEYS.forEach((key) => { out[key] = this[key]; });
+      return out;
     }
   };
 
-  window.Pipeline = window.PipelineData;
-  window.Pipeline.init();
+  PL.init();
+  window.Pipeline = PL;
+  window.PipelineData = PL;
+  window.PL = PL;
 })();
