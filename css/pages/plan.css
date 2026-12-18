@@ -1,0 +1,374 @@
+/* === RENOVATION PLAN PAGE === */
+
+/* Plan Header */
+.plan-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+  margin-bottom: var(--space-8);
+}
+
+.plan-header__info h2 {
+  font-size: 1.5rem;
+  margin-bottom: var(--space-1);
+}
+
+.plan-header__info p {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.plan-header__score {
+  flex-shrink: 0;
+}
+
+.plan-header__actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* Floor Plan */
+.plan-floorplan {
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+  margin-bottom: var(--space-8);
+}
+
+.plan-floorplan h3 {
+  margin-bottom: var(--space-4);
+}
+
+.floorplan-canvas {
+  position: relative;
+  width: 100%;
+  height: 400px;
+  background: #F8FAFC;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-4);
+}
+
+.floorplan-zone {
+  position: absolute;
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.floorplan-zone:hover {
+  transform: scale(1.02);
+  box-shadow: var(--shadow-md);
+  z-index: 1;
+}
+
+.floorplan-zone__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: rgba(255,255,255,0.9);
+}
+
+.floorplan-zone__label--high { color: #EF4444; }
+.floorplan-zone__label--medium { color: #F97316; }
+.floorplan-zone__label--low { color: #3B82F6; }
+
+.floorplan-legend {
+  display: flex;
+  gap: var(--space-6);
+  justify-content: center;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+/* Issues Summary */
+.plan-issues-summary {
+  background: linear-gradient(135deg, #FFFBEB, #FEF2F2);
+  border: 1px solid #FDE68A;
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  margin-bottom: var(--space-8);
+}
+
+.plan-issues-summary h3 {
+  font-size: 1rem;
+  margin-bottom: var(--space-4);
+  color: #92400E;
+}
+
+.plan-generated-item {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.plan-generated-item:last-child {
+  border-bottom: none;
+}
+
+.plan-generated-item__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.plan-generated-item__top small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.plan-generated-item__desc {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.plan-issue-item {
+  padding: var(--space-2) 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  border-bottom: 1px solid rgba(251,191,36,0.2);
+}
+.plan-issue-item:last-child { border-bottom: none; }
+
+/* Plan Items */
+.plan-items {
+  margin-bottom: var(--space-8);
+}
+
+.plan-items h3 {
+  margin-bottom: var(--space-4);
+}
+
+.plan-item__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.plan-item__title {
+  font-weight: 600;
+}
+
+.plan-item__cost {
+  font-weight: 600;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.plan-item__spec {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  margin-top: var(--space-1);
+}
+
+.plan-item__desc {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  margin-top: var(--space-2);
+}
+
+/* Equipment Table */
+.plan-equipment {
+  margin-bottom: var(--space-8);
+}
+
+.plan-equipment h3 {
+  margin-bottom: var(--space-4);
+}
+
+/* Cost Section */
+.plan-cost-section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8);
+  margin-bottom: var(--space-8);
+}
+
+.plan-cost-chart, .plan-cost-summary {
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+}
+
+.plan-cost-chart h3, .plan-cost-summary h3 {
+  margin-bottom: var(--space-4);
+}
+
+.donut-container {
+  display: flex;
+  justify-content: center;
+}
+
+.cost-summary__total {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-2);
+}
+
+.cost-summary__amount {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-4);
+}
+
+.cost-summary__note {
+  font-size: 0.9375rem;
+  color: var(--color-text-secondary);
+}
+
+.cost-summary__note strong {
+  color: var(--color-success);
+}
+
+/* Before/After */
+.plan-comparison {
+  margin-bottom: var(--space-8);
+}
+
+.plan-comparison h3 {
+  margin-bottom: var(--space-4);
+}
+
+.plan-comparison__images {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+}
+
+.plan-comparison__image {
+  text-align: center;
+}
+
+.plan-comparison__image span {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  margin-top: var(--space-2);
+}
+
+.plan-comparison__arrow {
+  font-size: 2rem;
+  color: var(--color-primary);
+}
+
+.plan-comp-placeholder {
+  width: 320px;
+  height: 240px;
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 1.125rem;
+}
+
+.plan-comp-placeholder--before {
+  background: linear-gradient(135deg, #FEF2F2, #FEE2E2);
+  border: 2px solid #FECACA;
+  color: #EF4444;
+}
+
+.plan-comp-placeholder--after {
+  background: linear-gradient(135deg, #ECFDF5, #D1FAE5);
+  border: 2px solid #A7F3D0;
+  color: #10B981;
+}
+
+/* Timeline */
+.plan-timeline {
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+  margin-bottom: var(--space-12);
+}
+
+.plan-timeline h3 {
+  margin-bottom: var(--space-6);
+}
+
+.timeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.timeline-step {
+  text-align: center;
+  flex: 1;
+  position: relative;
+}
+
+.timeline-step::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: calc(50% + 20px);
+  width: calc(100% - 40px);
+  height: 2px;
+  background: var(--color-border);
+}
+
+.timeline-step:last-child::after { display: none; }
+
+.timeline-step__dot {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+  margin: 0 auto var(--space-2);
+  position: relative;
+  z-index: 1;
+}
+
+.timeline-step__name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+
+.timeline-step__days {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+/* Responsive */
+@media (max-width: 1023px) {
+  .plan-header { flex-wrap: wrap; }
+  .plan-header__actions { margin-left: 0; }
+  .plan-cost-section { grid-template-columns: 1fr; }
+  .plan-comparison__images { flex-direction: column; }
+  .timeline { flex-direction: column; gap: var(--space-4); }
+  .timeline-step::after { display: none; }
+}
+
+@media (max-width: 767px) {
+  .plan-generated-item__top {
+    flex-direction: column;
+  }
+}

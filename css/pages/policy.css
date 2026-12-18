@@ -1,0 +1,195 @@
+/* === POLICY QUERY PAGE === */
+
+/* Region Selector */
+.policy-region {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.policy-region__selects {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.policy-filter-tabs {
+  display: flex;
+  gap: var(--space-1);
+  background: #F1F5F9;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+}
+
+/* Policy Grid */
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-6);
+  margin-bottom: var(--space-12);
+}
+
+.policy-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
+  cursor: pointer;
+}
+
+.policy-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+
+.policy-card--subsidy { border-left: 4px solid var(--color-success); }
+.policy-card--regulation { border-left: 4px solid var(--color-primary); }
+.policy-card--guide { border-left: 4px solid var(--color-warm); }
+
+.policy-card__tags {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.policy-card__title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin-bottom: var(--space-3);
+  line-height: 1.4;
+}
+
+.policy-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-4);
+}
+
+.policy-card__subsidy {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-success);
+  margin-bottom: var(--space-3);
+}
+
+/* Policy Calculator */
+.policy-calculator {
+  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
+  margin-bottom: var(--space-12);
+}
+
+.calculator-form {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+.calc-field label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.calc-result {
+  text-align: center;
+  padding: var(--space-6);
+  background: linear-gradient(135deg, var(--color-primary-bg), #F0F9FF);
+  border-radius: var(--radius-lg);
+  border: 1px solid #BFDBFE;
+}
+
+.calc-result__label {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-2);
+}
+
+.calc-result__amount {
+  display: block;
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  margin-bottom: var(--space-2);
+}
+
+.calc-result__note {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+/* Process Timeline */
+.policy-process {
+  margin-bottom: var(--space-12);
+}
+
+.process-timeline {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.process-step {
+  text-align: center;
+}
+
+.process-step__num {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+  margin: 0 auto var(--space-3);
+}
+
+.process-step__name {
+  font-weight: 600;
+  font-size: 0.875rem;
+  margin-bottom: var(--space-1);
+}
+
+.process-step__desc {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+/* FAQ */
+.policy-faq {
+  max-width: 800px;
+  margin: 0 auto var(--space-12);
+}
+
+.policy-faq h3 {
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+
+/* Responsive */
+@media (max-width: 1023px) {
+  .policy-region { flex-direction: column; align-items: flex-start; }
+  .policy-grid { grid-template-columns: 1fr; }
+  .calculator-form { grid-template-columns: 1fr; }
+  .process-timeline { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 767px) {
+  .process-timeline { grid-template-columns: repeat(2, 1fr); }
+}
